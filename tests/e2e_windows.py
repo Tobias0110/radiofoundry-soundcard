@@ -113,7 +113,7 @@ class Kiss(threading.Thread):
             pass
 
 
-def main(dwdir):
+def main(dwdir, two=False):
     fails = []
 
     def check(name, ok, detail=""):
@@ -128,6 +128,11 @@ def main(dwdir):
     cfg = config.load(os.devnull)
     cfg["ptt"]["vox"] = "yes"                   # off by itself with one cable
     radio = FakeRadio()
+    if two:                                     # the same driver twice: only the number in the name differs
+        def number(names, second):
+            return next(i for i, n in enumerate(names) if "(VB-Audio Vir" in n.replace("(2- ", "(") and
+                        ("(2- " in n) == second and "16 Ch" not in n)
+        audio_winmm.choose = lambda outs, ins, *_: tuple((number(outs, k), number(ins, k)) for k in (False, True))
     card = audio_winmm.CableCard()
     watch = Watch(card)
     b = Bridge(cfg, card, lambda: ("127.0.0.1", "127.0.0.1"), radio.port, 0, radio.http_port,
@@ -220,4 +225,4 @@ def main(dwdir):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], "two" in sys.argv[2:]))

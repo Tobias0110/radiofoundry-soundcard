@@ -53,32 +53,22 @@ jobs:
       - name: End to end, one cable
         run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName
       - name: Second cable
-        id: hifi
+        id: second
         continue-on-error: true
         timeout-minutes: 3
+        # The driver once more. HiFi-CABLE, what users take, shows its devices only after a restart
         run: |
-          curl.exe -sSfL -o hifi.zip https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip
-          Expand-Archive hifi.zip $env:RUNNER_TEMP\hifi
-          $exe = "$env:RUNNER_TEMP\hifi\HiFiCableAsioBridgeSetup.exe"
-          $c = (Get-AuthenticodeSignature $exe); $c | Format-List Status, SignerCertificate
-          if ($c.SignerCertificate) {
-            $s = New-Object System.Security.Cryptography.X509Certificates.X509Store("TrustedPublisher", "LocalMachine")
-            $s.Open("ReadWrite"); $s.Add($c.SignerCertificate); $s.Close()
-          }
-          $p = Start-Process $exe "-i", "-h" -PassThru
-          $p.WaitForExit(25000)
-          if (-not $p.HasExited) { $p.Kill() }
+          cd (Get-ChildItem "$env:RUNNER_WORKSPACE\..\_actions\LABSN\sound-ci-helpers\*\windows")[0].Parent.FullName
+          cd windows
+          .\devcon.exe install vbcable\vbMmeCable64_win10.inf VBAudioVACWDM
           Restart-Service AudioEndpointBuilder -Force; Restart-Service AudioSrv -Force
-          foreach ($i in 1..15) {
-            Start-Sleep 2
-            if (Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | Where-Object FriendlyName -Match "Hi-Fi") { break }
-          }
-          Get-PnpDevice -Class AudioEndpoint | Format-Table Status, FriendlyName
-          Get-PnpDevice -Class MEDIA | Format-Table Status, FriendlyName, InstanceId
-          python -c "from rfsound import audio_winmm as a; print(a.devices('Out'), a.devices('In')); a.choose(a.devices('Out'), a.devices('In')); assert any('Hi-Fi' in n for n in a.devices('Out'))"
+          Start-Sleep 5
+          Get-PnpDevice -Class AudioEndpoint, MEDIA | Format-Table Status, FriendlyName
+          cd $env:GITHUB_WORKSPACE
+          python -c "from rfsound import audio_winmm as a; print(a.devices('Out'), a.devices('In')); assert sum('Output' in n for n in a.devices('In')) == 2"
       - name: End to end, two cables
-        if: steps.hifi.outcome == 'success'
-        run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName
+        if: steps.second.outcome == 'success'
+        run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName two
   windows-setup:
     runs-on: windows-latest
     timeout-minutes: 15
