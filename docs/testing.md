@@ -46,7 +46,7 @@ How it fits together:
 | 2026-12-23 | MD-9600 receiving APRS off the air, squelch 0, 7 minutes, against an RTL-SDR with a better antenna | 52 packets from the radio's sound card, 57 from the SDR, all 52 among them. Direwolf live on the card: 55 |
 | 2026-12-23 | QSSTV 9.5.8 (Ubuntu 24.04's) with Hamlib PTT, MD-9600 on a dummy load, RTL-SDR | Robot 36 and Martin 1 (119 s): complete pictures, no frame missing, deviation 850 Hz. The grey ramp is within 5 Hz of the ideal |
 | 2026-12-23 | the received Martin 1 from a simulated radio into QSSTV | complete, mode recognized. It leaned by 33 ppm, the RTL-SDR's clock error in the recording; with that taken out, 2 ppm |
-| 2026-12-23 | RT3S and MD-9600 on dummy loads, FM 25 kHz, `two_radios.py` | 20 of 20 packets each way. AX.25 connection between two Direwolf: 708 bytes each way in 7.6 s each, nothing repeated |
+| 2026-12-23 | RT3S and MD-9600 on dummy loads, FM 25 kHz, `two_radios.py` | 20 of 20 packets each way. AX.25 connection between two Direwolf: 708 bytes each way in 7.6 s each, complete, `TXDELAY 40` |
 | 2026-12-23 | the same radios, steady tone | MD-9600 to RT3S -2.6 ppm, RT3S to MD-9600 -41 ppm, both within 0.003 ms of a straight line |
 | 2026-12-23 | Martin 1 from the MD-9600, received by the RT3S and QSSTV | complete. One lost frame shows as a speck in one line, nothing is shifted |
 | 2026-12-23 | DM-1701 and MD-9600, `two_radios.py` | 20 of 20 packets each way, AX.25 708 bytes each way, 0 REJ. DM-1701 to MD-9600 -51 ppm, back -3 ppm, within 0.002 ms. The first run lost a packet and failed the clock test: that found the jump at the start of a transmission |

@@ -130,8 +130,8 @@ and a Baofeng DM-1701, both firmware 99a4c0ca. The firmware changes quickly: che
 clicks, about 2 ms long, 3 to 5 kHz of deviation, exactly 0.512 s apart. The operator hears them on the transmitting
 MD-9600's speaker too. Later there are none.
 
-- **Harm**: about 15 % of single packets with a usual lead-in (300 ms) were lost, 26 of 160, in every direction between
-  the three. A click makes one bit wrong: all but 3 of them decode when the decoder may correct one bit. In an SSTV
+- **Harm**: about 15 % of single packets with a usual lead-in (300 ms) were lost, 26 of 160, in all four
+  directions tested. A click makes one bit wrong: all but 3 of them decode when the decoder may correct one bit. In an SSTV
   picture it can hit the header or the first lines.
 - **What to do**: 1.8 s of lead-in, `TXDELAY 180` in Direwolf: 100 of 100. The receiving station can set `FIX_BITS 1`.
 - **Not the cause**, each ruled out by a measurement: rfsound (a bare script that sends USRP frames gives the same; the

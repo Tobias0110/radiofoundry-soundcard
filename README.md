@@ -8,6 +8,9 @@ Direwolf, QSSTV ... <-> virtual sound card <-> rfsound <-> USRP over USB <-> rad
         '-- PTT (Hamlib NET rigctl) -------------'
 ```
 
+**Tested on the air** with an MD-9600, an RT3S and a DM-1701: packet, AX.25 connections and SSTV pictures between real
+radios. [What was tested, and what wasn't](#what-was-tested).
+
 ## Install
 
 Debian 12 or later, Ubuntu 22.04 or later:
@@ -31,17 +34,18 @@ Without a desktop session (a Raspberry Pi in the attic): `sudo loginctl enable-l
 1. Install [VB-CABLE](https://vb-audio.com/Cable/), a virtual audio cable (donationware by VB-Audio), and restart.
 2. In Windows' sound settings choose your **speakers** as the default output again. Otherwise every system sound goes to
    the radio.
-3. Run `radiofoundry-soundcard_0.1.0_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with Windows.
-4. On the radio choose **Tools > USB network** and an FM channel. Start menu > RadioFoundry sound card > **Status** names
-   the two devices for your program.
+3. Run `radiofoundry-soundcard_0.1.0_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
+Windows.
+4. On the radio choose **Tools > USB network** and an FM channel. Start menu > RadioFoundry sound card > **Status**
+names the two devices for your program.
 
 If the sound card stays "not available", allow desktop apps to use the microphone in Windows' privacy settings.
 
 Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
 
 **Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable: install
-[HiFi-CABLE](https://vb-audio.com/Cable/) too, restart, set `vox = yes` in the settings file (`rfsound config` names it),
-and use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"` without a `PTT` line.
+[HiFi-CABLE](https://vb-audio.com/Cable/) too, restart, set `vox = yes` in the settings file (`rfsound config` names
+it), and use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"` without a `PTT` line.
 
 ## Set up your program
 
@@ -56,14 +60,14 @@ Every program needs three settings: where to play, where to record, and how to s
 ### What is Hamlib NET rigctl, and what do I install?
 
 Hamlib is a library with which programs control radios: PTT, frequency and mode. "NET rigctl" is its model number 2: a
-radio that is reached over the network instead of a serial cable. **rfsound is that radio**: it listens on this computer at
-`127.0.0.1`, port `4532`, and passes PTT on to your radio.
+radio that is reached over the network instead of a serial cable. **rfsound is that radio**: it listens on this computer
+at `127.0.0.1`, port `4532`, and passes PTT on to your radio.
 
 So on a fresh Linux:
 
 - **Install nothing extra for it.** Installing Direwolf or QSSTV with `apt` brings the Hamlib library along.
-- **Don't start `rigctld`.** Many instructions on the internet tell you to: that is for radios on a serial cable. Here it
-  would take port 4532 away from rfsound.
+- **Don't start `rigctld`.** Many instructions on the internet tell you to: that is for radios on a serial cable. Here
+  it would take port 4532 away from rfsound.
 - **Choose no serial port and no speed.** Where a program insists on a "serial port" or "device", write `127.0.0.1:4532`
   there.
 - **Don't use the radio's own address** (12.x.y.z, port 4532). It answers too, but transmits its microphone instead of
@@ -108,14 +112,23 @@ PTT RIG 2 127.0.0.1:4532
 TXDELAY 180
 ```
 
-In the `PTT` line `RIG` means Hamlib, `2` is NET rigctl, then comes the address. `TXDELAY 180` sends 1.8 s of lead-in:
-the radio's firmware makes clicks at the start of a transmission, and about one packet in six is lost without it. On a
-busy channel, such as the APRS frequency, a shorter one is kinder to the others: `TXDELAY 30` is usual. Save with
-Ctrl-O, leave with Ctrl-X, and start it with `direwolf -c ~/direwolf.conf`. Stations it hears appear in the terminal. It
-transmits only when another program sends something through it, or when you add a beacon (`PBEACON`).
+In the `PTT` line `RIG` means Hamlib, `2` is NET rigctl, then comes the address. Save with Ctrl-O, leave with Ctrl-X,
+and start it with `direwolf -c ~/direwolf.conf`. Stations it hears appear in the terminal. It transmits only when
+another program sends something through it, or when you add a beacon (`PBEACON`).
 
-On the radio set the **squelch to 0** for packet: otherwise it opens too late and cuts packets. On the APRS frequency also
-turn off **APRS > Mute APRS audio**, or the radio sends silence.
+> **Packet is slower than you may be used to.** `TXDELAY 180` sends 1.8 s of lead-in before *every* transmission, also
+> before each acknowledgement; 0.3 s is usual. A short packet is then on the air for about 2.5 s instead of 1 s.
+>
+> The reason is a bug in the radio's firmware: it makes clicks in the first 1.8 s of a transmission, and they can destroy a
+> packet. Choose by what you do:
+>
+> | Setting | Good for | In our tests |
+> |---|---|---|
+> | `TXDELAY 180` | single packets that nobody acknowledges | 100 of 100 packets arrived |
+> | `TXDELAY 40` | connections (BBS, Winlink), where lost packets are repeated; busy channels such as APRS | two connections worked, all text arrived. Of single packets with a 0.3 s lead-in only 66 of 80 arrived |
+
+On the radio set the **squelch to 0** for packet: otherwise it opens too late and cuts packets. On the APRS frequency
+also turn off **APRS > Mute APRS audio**, or the radio sends silence.
 
 ### QSSTV (pictures)
 
@@ -135,8 +148,8 @@ Start it and open **Options > Configuration**. Change only these settings:
 | CAT | PTT Control via | **CAT (Voice port)** |
 | CAT | Enable PTT serial Interface, Enable XMLRPC Interface | leave both off |
 
-Baud rate, parity and the other serial settings don't matter here. Press OK, close QSSTV and start it again. At the bottom
-it now shows your radio's frequency instead of "No Rig": Hamlib works.
+Baud rate, parity and the other serial settings don't matter here. Press OK, close QSSTV and start it again. At the
+bottom it now shows your radio's frequency instead of "No Rig": Hamlib works.
 
 On the Receive tab turn on **Auto Slant**: some radios' audio clock is a little off, and pictures lean without it.
 
@@ -150,8 +163,8 @@ tried these, so their labels may differ:
 - **WSJT-X, JS8Call**: Settings > Radio: rig "Hamlib NET rigctl", network server `127.0.0.1:4532`, PTT method CAT, mode
   None, split None; press Test CAT. Audio: the two RadioFoundry devices.
 
-**Without Hamlib (VOX)**: a program that can't use Hamlib can transmit by sound alone: set `vox = yes` (below). Every sound
-played to RadioFoundry TX is then transmitted, so never make it the default output.
+**Without Hamlib (VOX)**: a program that can't use Hamlib can transmit by sound alone: set `vox = yes` (below). Every
+sound played to RadioFoundry TX is then transmitted, so never make it the default output.
 
 ### Settings of rfsound
 
@@ -178,31 +191,61 @@ run `rfsound -c FILE run` for the second one. Its devices are called RadioFoundr
   audio, which rfsound doesn't support yet.
 - The transmit level is measured on the MD-9600 V4A/V5, RT3S and DM-1701 only. On other radios compare with a second
   receiver, and set `tx_gain_db` (`rfsound config`). Start low: too loud is distorted by the radio's limiter.
-- The radio's rig control can't leave a P25, NXDN or YSF channel: choose FM on the radio. `rfsound status` shows the mode.
+- The radio's rig control can't leave a P25, NXDN or YSF channel: choose FM on the radio. `rfsound status` shows the
+  mode.
 - On some radios the received level follows the volume knob.
 - **Clicks in the first 1.8 seconds of each transmission**: a bug in the radio's firmware, on all three radios we
-  measured. Packets need a longer lead-in (`TXDELAY` above), and an SSTV picture can show a mark in its first lines.
+measured. Single packets need a longer lead-in ([above](#direwolf-packet-aprs)), and an SSTV picture can show a mark in
+its first lines.
 - A computer at full load can put short breaks into the sound: don't compile or render while you send a picture.
 - One program at a time can use the radio's audio: stop AllStarLink or DVSwitch on the same radio first.
 
 > In network mode the radio sends packets for other 12.x, 13.x and 225.x addresses out on the air as DMR data. Keep it on
 > a channel you may transmit on, with an antenna or a dummy load. rfsound sends only to the radio's own address.
 
-## Status
+## What was tested
 
-| Checked | How |
+### Between real radios
+
+An MD-9600 (V4A/V5), a Retevis RT3S and a Baofeng DM-1701, each with its own rfsound on one Linux PC, on dummy loads
+side by side, 2 m FM, 25 kHz. The sound took the same way as yours: program, sound card, USB, radio, air, and back.
+
+| Test | MD-9600 to RT3S | RT3S to MD-9600 | MD-9600 to DM-1701 | DM-1701 to MD-9600 |
+|---|---|---|---|---|
+| 20 packets in one transmission, 1200 baud | 20 of 20 | 20 of 20 | 60 of 60 (3 runs) | 58 of 60 (3 runs) |
+| Single packets, 1.8 s lead-in | 20 of 20 | 40 of 40 | 20 of 20 | 20 of 20 |
+| Single packets, 0 or 0.3 s lead-in | 34 of 40 | 34 of 40 | 34 of 40 | 32 of 40 |
+| Direwolf to Direwolf, AX.25 connection, 708 bytes | 7.6 s, complete | 7.6 s, complete | 7.6 s, complete | 7.6 s, complete |
+| 40 s tone, timing (matters for SSTV) | within 0.003 ms | within 0.003 ms | within 0.002 ms | within 0.003 ms |
+
+Nearly all losses come from the firmware's clicks at the start of a transmission: all but 3 of the 26 lost single packets
+had just one wrong bit.
+
+**SSTV**: QSSTV sent a Robot 36 and a Martin 1 through the MD-9600, received complete with an RTL-SDR. A Martin 1 from
+the MD-9600 came through the RT3S into QSSTV complete, with a speck in one line.
+
+**Receiving APRS off the air**: in 7 minutes the MD-9600 gave 52 packets, an RTL-SDR with a better antenna 57.
+
+**Transmit level**, measured with an RTL-SDR: full scale is 2.1 kHz deviation on the MD-9600, 3.0 kHz on the RT3S,
+2.9 kHz on the DM-1701, without distortion by the limiter (signal to noise and distortion 27 to 28 dB).
+
+**Safety**: with rfsound killed while transmitting, the MD-9600 stopped within 0.8 s.
+
+### With a simulated radio
+
+| System | What |
 |---|---|
-| Transmit on an MD-9600 (V4A/V5), measured with an RTL-SDR | 40 of 40 packets at 1200 baud and a Direwolf beacon decoded. Linear up to full scale: 1 kHz gives 2.1 kHz deviation, signal to noise and distortion 28 dB. A 60 s tone keeps its timing within 0.004 ms (SSTV) |
-| RT3S (MD-UV380 firmware): packets, transmit level | measured: full scale is 3 kHz deviation. 20 of 20 packets to an MD-9600 and back, and an AX.25 connection between two Direwolf |
-| DM-1701: packets, transmit level | full scale is 2.9 kHz deviation. 20 of 20 packets to an MD-9600 and back, and an AX.25 connection |
-| Single packets between the three radios, each with its own PTT | with 1.8 s of lead-in: 100 of 100. With 0.3 s: 66 of 80, because of the clicks |
-| rfsound killed while transmitting | the MD-9600 stopped within 0.8 s |
-| Windows: VB-CABLE, Hamlib PTT, Direwolf, installer | tested on a Windows runner with a simulated radio. Not yet with a real one, nor with two cables |
-| Receive on an MD-9600 | APRS off the air for 7 minutes: 52 packets, an RTL-SDR with a better antenna had 57 |
-| Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
-| The package's service start at login | not yet |
-| QSSTV 9.5.8, both ways | Robot 36 and Martin 1 sent by an MD-9600 and received with an RTL-SDR; received from a simulated radio |
-| Radios on a serial cable | not planned for now |
+| Debian 12 and 13, Ubuntu 22.04 and 24.04 | the package installs and removes cleanly; Direwolf sends and receives (PulseAudio; on Ubuntu 24.04 PipeWire too) |
+| Windows (GitHub's virtual machine), at each change | the installer, VB-CABLE, Hamlib PTT, Direwolf |
+
+### Not tested yet
+
+- Windows with a real radio, and with two virtual cables
+- the automatic start at login after installing the Linux package
+- RadioFoundry radios other than these three; fldigi, WSJT-X, JS8Call
+
+How it was measured, and all results: [docs/testing.md](docs/testing.md). The tests are in [tests](tests/), so you can
+repeat them with your own radios. **Reports from other radios are welcome** as an issue.
 
 ## Development
 
