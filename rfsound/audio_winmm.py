@@ -6,7 +6,9 @@ what we capture while not transmitting, our own received audio, is thrown away. 
 """
 import ctypes
 import logging
+import struct
 import threading
+import winreg
 from ctypes import wintypes as w
 
 from .usrp import FRAME_BYTES, RATE, SILENCE
@@ -31,6 +33,10 @@ CALLBACK_EVENT = 0x50000
 WHDR_DONE, WHDR_INQUEUE = 1, 0x10
 MAPPER = 0xFFFFFFFF
 DRVM_MAPPER_PREFERRED_GET = 0x2015
+DRV_QUERYFUNCTIONINSTANCEID, DRV_QUERYFUNCTIONINSTANCEIDSIZE = 0x811, 0x812
+ENDPOINTS = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio"
+DEVICE_FORMAT = "{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"      # PKEY_AudioEngine_DeviceFormat
+HIFI_RATE = 48000                   # HiFi-CABLE clicks when one of its ends, or both, have 44100 Hz
 WAIT_OBJECT_0 = 0
 
 
@@ -71,7 +77,7 @@ for _d in ("In", "Out"):
     for _n in ("Reset", "Close"):
         getattr(winmm, "wave" + _d + _n).argtypes = [ctypes.c_void_p]
 winmm.waveInStart.argtypes = [ctypes.c_void_p]
-winmm.waveOutMessage.argtypes = [ctypes.c_void_p, w.UINT, DWORD_PTR, DWORD_PTR]
+winmm.waveOutMessage.argtypes = winmm.waveInMessage.argtypes = [ctypes.c_void_p, w.UINT, DWORD_PTR, DWORD_PTR]
 kernel32.CreateEventW.argtypes = [ctypes.c_void_p, w.BOOL, w.BOOL, w.LPCWSTR]
 kernel32.CreateEventW.restype = w.HANDLE
 kernel32.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
@@ -139,6 +145,42 @@ def _default_output():
     return dev.value
 
 
+def endpoint(direction, device):
+    """Windows' id of a device, "{0.0.0.00000000}.{guid}", "" if it doesn't tell"""
+    ask = getattr(winmm, "wave%sMessage" % direction)
+    size = w.ULONG()
+    if ask(device, DRV_QUERYFUNCTIONINSTANCEIDSIZE, ctypes.addressof(size), 0) or not size.value:
+        return ""
+    name = ctypes.create_unicode_buffer(size.value // 2 + 1)
+    return "" if ask(device, DRV_QUERYFUNCTIONINSTANCEID, ctypes.addressof(name), size.value) else name.value
+
+
+def sample_rate(direction, endpoint_id):
+    """The Default Format's rate in Windows' sound settings, None if unknown"""
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"%s\%s\%s\Properties" % (
+                ENDPOINTS, "Render" if direction == "Out" else "Capture", endpoint_id.rpartition(".")[2])) as k:
+            blob = winreg.QueryValueEx(k, DEVICE_FORMAT)[0]
+        return struct.unpack_from("<I", blob, 16)[0]        # 12 bytes of header, then WAVEFORMATEX
+    except (OSError, TypeError, struct.error):
+        return None
+
+
+def is_hifi(name):
+    name = name.lower()
+    return name.startswith("hi-fi cable") or "(vb-audio hi" in name
+
+
+def rate_warning(ends):
+    """ends: (name, rate) of the devices in use"""
+    wrong = ["%s is at %d Hz" % (name.partition(" (")[0], rate) for name, rate in ends
+             if is_hifi(name) and rate not in (None, HIFI_RATE)]
+    if not wrong:
+        return None
+    return ("%s: received sound may click. Set both ends of Hi-Fi Cable to %d Hz (Windows+R, mmsys.cpl, Advanced)"
+            % (", ".join(wrong), HIFI_RATE))
+
+
 class Stream:
     """An open device with its buffers. The caller locks"""
 
@@ -195,6 +237,7 @@ class CableCard:
         self.want = tx, rx
         self.shared = False                 # one cable for both directions
         self.names = {}                     # what applications choose
+        self._ends = []                     # (direction, name, endpoint) of all devices in use
         self._in = self._out = None
         self._closing = self._warned = False
         self._in_lock, self._out_lock = threading.Lock(), threading.Lock()
@@ -209,6 +252,8 @@ class CableCard:
             self._warned = True
             log.warning("%s is Windows' default output: system sounds go to the radio too. Choose your speakers as "
                         "the default in Windows' sound settings", outs[tx_play])
+        self._ends = [(d, names[i], endpoint(d, i)) for d, names, used in
+                      (("Out", outs, {tx_play, rx_play}), ("In", ins, {tx_rec, rx_rec})) for i in sorted(used)]
         self._closing = False
         with self._out_lock:
             self._out = Stream("Out", rx_play)
@@ -218,6 +263,10 @@ class CableCard:
                 pass
             self._read = 0
             self._in.call("Start", self._in.h)
+
+    def warning(self):
+        """What is wrong with the cables' settings now, or None"""
+        return rate_warning([(name, sample_rate(d, e)) for d, name, e in self._ends if is_hifi(name)])
 
     def read(self):
         """20 ms of what applications play; blocks. None once the stream has ended"""

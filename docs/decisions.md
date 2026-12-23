@@ -35,8 +35,7 @@ radio's KISS over TCP (port 8001) needs no sound card.
 
 Done: Windows 10 with an MD-9600 and two cables ([windows.md](windows.md)). Windows 11 waits for a report.
 
-Could be improved: a warning when an end of HiFi-CABLE isn't at 48000 Hz ([windows.md](windows.md#cables));
-a higher priority for rfsound on a busy computer ([audio.md](audio.md#a-busy-computer)).
+Could be improved: a higher priority for rfsound on a busy computer ([audio.md](audio.md#a-busy-computer)).
 
 Not checked: the user service after installing the package; the transmit level of other radios and boards.
 Could be reported to RadioFoundry (we haven't): **the clicks at the start of a USRP transmission**

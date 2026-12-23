@@ -26,6 +26,17 @@ def test_choosing_cables():
             c(*args)
 
 
+def test_hifi_cable_at_the_wrong_rate():
+    f = audio_winmm.rate_warning
+    out, rec = "Hi-Fi Cable Input (VB-Audio Hi-", "Hi-Fi Cable Output (VB-Audio Hi"
+    assert f([(out, 48000), (rec, 48000)]) is None
+    assert f([(out, None), (rec, None)]) is None                        # unknown: say nothing
+    assert f([("CABLE Input (VB-Audio Virtual C", 44100)]) is None      # converts by itself
+    assert f([(out, 48000), (rec, 44100)]).startswith("Hi-Fi Cable Output is at 44100 Hz:")
+    both = f([(out, 44100), ("Lautsprecher (VB-Audio Hi-Fi Ca", 44100)])
+    assert "Hi-Fi Cable Input is at 44100 Hz, Lautsprecher is at" in both
+
+
 def test_network_adapters():
     a = windows.adapters()
     assert any(windows.pnp_id(guid) for guid, _ in a), a

@@ -13,8 +13,12 @@ everything in [windows-test.md](windows-test.md) works. **Not tested: Windows 11
 - **HiFi-CABLE needs the same sample rate on its input and its output**, [says VB-Audio](https://vb-audio.com/Cable/);
   VB-CABLE needs no configuration. After installing it on the owner's PC the input stood at 48000 Hz and the output at
   44100 Hz: lots of clicks, no APRS packet decoded. With the output at 48000 Hz too it was clean. **44100 Hz at both
-  ends clicked a lot too**, so the same rate alone isn't enough; why is not known. The log had no error, and rfsound
-  doesn't check the rates. It opens the cable with 8000 Hz and Windows converts.
+  ends clicked a lot too**, so the same rate alone isn't enough; why is not known. rfsound opens the
+  cable with 8000 Hz and Windows converts.
+- So Status and the log warn when an end of HiFi-CABLE in use isn't at 48000 Hz (`CableCard.warning`). The rate is the
+  device's Default Format, read each time from the registry (`MMDevices\Audio\...\Properties`, not documented by
+  Microsoft); the way from a WinMM number to the device is `DRV_QUERYFUNCTIONINSTANCEID`. If it can't be read there is
+  no warning. CI reads VB-CABLE's rates this way; **the warning itself hasn't been seen with a real HiFi-CABLE yet**.
 - One cable for both directions (`CableCard.shared`) works because the radio is half duplex and PTT comes from Hamlib.
   What we capture while receiving is our own output: the queue is replaced by silence at the start of a transmission,
   and **VOX stays off**: it would transmit what we receive.
@@ -41,6 +45,7 @@ It buffers its output when that goes to a file: a test must read the KISS port i
 | Two programs on one TCP port | `SO_REUSEADDR` allows that on Windows: off there |
 | `os.kill(pid, 0)` ends the process | on Windows it isn't a question: `windows.running()` |
 | Ctrl-C ignored | `Event.wait()` without a time can't be interrupted |
+| The log is empty while rfsound runs | `rfsoundw` with another command opened it anew. Only `run` writes it now |
 | A program without a window dies when it prints | `sys.stderr` is None: `redirect_output()` writes `%LOCALAPPDATA%\rfsound\rfsound.log` |
 
 ## Finding the radio

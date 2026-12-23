@@ -54,7 +54,8 @@ Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
    - Press Windows+R, type `mmsys.cpl`, Enter.
    - **Playback** tab: double-click *Hi-Fi Cable Input*, **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
    - **Recording** tab: the same with *Hi-Fi Cable Output*.
-3. Set `vox = yes` in the settings file (`rfsound config` names it). Then Stop and Start in the Start menu.
+3. Set `vox = yes` in the settings file: Start menu > RadioFoundry sound card > **Settings** opens it in Notepad (in
+   version 0.1.0 `rfsound config` only names it). Remove the `#` before `vox`, save, then Stop and Start.
 4. In Direwolf's file use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"`, without a `PTT` line.
 
 ## Set up your program
@@ -188,6 +189,8 @@ rfsound config                              # creates the settings file if there
 nano ~/.config/rfsound/rfsound.conf         # remove the # before a line to change it
 systemctl --user restart rfsound
 ```
+
+On Windows: Start menu > RadioFoundry sound card > **Settings** (after version 0.1.0), then Stop and Start.
 
 If you change `rigctl_port`, write the new port instead of 4532 in every program.
 

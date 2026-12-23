@@ -7,6 +7,7 @@ import os
 import signal
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -84,6 +85,8 @@ def cmd_status(cfg, as_json=False):
     if s["sound_card"]:
         print("Your program plays to     %s" % s["devices"]["output"])
         print("Your program records from %s" % s["devices"]["input"])
+    if s.get("card_warning"):
+        print("Warning     %s" % s["card_warning"])
     if s["radio_address"]:
         print("Radio       %s at %s" % (r.get("radio") or "connected", s["radio_address"]))
         if r.get("rx_hz"):
@@ -142,14 +145,19 @@ def cmd_stop(cfg):
     return 0
 
 
-def cmd_config():
+def cmd_config(edit=False):
     path = config.user_path()
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
+            f.write("# Remove the # before a setting to change it. Then restart rfsound: %s\n\n"
+                    % ("Stop and Start in the Start menu" if sys.platform == "win32"
+                       else "systemctl --user restart rfsound"))
             f.write("".join("#" + ln if ln.strip() and ln[0] not in "#[" else ln
                             for ln in config.DEFAULTS.splitlines(True)))
     print(path)
+    if edit:
+        subprocess.Popen(["notepad.exe", path])
     return 0
 
 
@@ -165,15 +173,19 @@ def main(argv=None):
     p = sub.add_parser("tone", help="TRANSMIT a test tone through the sound card")
     p.add_argument("--hz", type=float, default=1000)
     p.add_argument("--seconds", type=float, default=3)
-    sub.add_parser("config", help="create the settings file if there is none, and print its path")
+    p = sub.add_parser("config", help="create the settings file if there is none, and print its path")
+    if sys.platform == "win32":
+        p.add_argument("--edit", action="store_true", help="open it in Notepad too")
     sub.add_parser("stop", help="end a running rfsound")
     a = ap.parse_args(argv)
     if sys.platform == "win32":
         from . import windows
-        windows.redirect_output(os.path.join(os.path.dirname(config.state_path()), "rfsound.log"))
-        if a.cmd == "run":
+        if a.cmd == "run":                      # only this one: the others would empty the running one's log
+            windows.redirect_output(os.path.join(os.path.dirname(config.state_path()), "rfsound.log"))
             windows.realtime()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(levelname)s: %(message)s")
+    if a.cmd == "config":                       # before loading: a mistake in the file must not keep it closed
+        return cmd_config(getattr(a, "edit", False))
     try:
         cfg = config.load(a.config)
     except config.ConfigError as e:
@@ -185,6 +197,4 @@ def main(argv=None):
         return cmd_status(cfg, a.json)
     if a.cmd == "tone":
         return cmd_tone(cfg, a.hz, min(a.seconds, 60))
-    if a.cmd == "stop":
-        return cmd_stop(cfg)
-    return cmd_config()
+    return cmd_stop(cfg)

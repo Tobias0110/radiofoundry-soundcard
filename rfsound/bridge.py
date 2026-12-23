@@ -181,6 +181,9 @@ class Bridge:
             self.warned.discard("card")
             self.card_ok = True
             log.info("sound card ready")
+            problem = self._card_warning()
+            if problem:
+                self._warn_once("cable", "%s", problem)
             vox = self.vox
             self.tail_extra = getattr(self.card, "delay", 0)
             if vox and getattr(self.card, "shared", False):
@@ -206,6 +209,9 @@ class Bridge:
                     self._unkey()
                 self.card.close()
                 self.stop_event.wait(1)
+
+    def _card_warning(self):
+        return self.card.warning() if self.card_ok and hasattr(self.card, "warning") else None
 
     def _run_vox(self, pcm):
         now = time.perf_counter()
@@ -405,7 +411,9 @@ class Bridge:
     def state(self):
         return {
             "version": __version__, "pid": os.getpid(), "time": time.time(),
-            "sound_card": self.card_ok, "devices": getattr(self.card, "names", {}), "radio_address": self.link[0] if self.link else None,
+            "sound_card": self.card_ok, "card_warning": self._card_warning(),
+            "devices": getattr(self.card, "names", {}),
+            "radio_address": self.link[0] if self.link else None,
             "radio": {k: self.radio.get(k) for k in ("radio", "version", "channel", "rx_hz", "mode", "bw", "power")}
             if self.radio else None,
             "radio_muted": "silent" in self.warned, "transmitting": self.keyed, "receiving": self.squelch_open, "vox": self.vox,

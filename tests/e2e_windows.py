@@ -154,6 +154,8 @@ def main(dwdir, vox=False):
         if fails:
             return 1
         print("cables:", "one" if card.shared else "two", flush=True)
+        rates = [(name, audio_winmm.sample_rate(d, e)) for d, name, e in card._ends]
+        check("sample rates are found", rates and all(r in (44100, 48000, 88200, 96000, 192000) for _, r in rates), str(rates))
         time.sleep(1)
         print("  idle:", watch)
 

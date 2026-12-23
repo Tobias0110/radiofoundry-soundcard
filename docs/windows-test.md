@@ -92,8 +92,10 @@ Direwolf for Windows can't use Hamlib, so it needs VOX, and VOX needs a second c
    1. Press Windows+R, type `mmsys.cpl`, Enter: the old Sound window opens.
    2. **Playback** tab: double-click **Hi-Fi Cable Input** > **Advanced** > Default Format: **2 channel, 24 bit, 48000 Hz**, OK.
    3. **Recording** tab: the same with **Hi-Fi Cable Output**.
-3. `"%LOCALAPPDATA%\Programs\rfsound\rfsound.exe" config` names the settings file. Open it with Notepad, remove the `#`
-   before `vox` and write `vox = yes`. Save.
+   Versions after 0.1.0 show a warning in Status while one end has another rate.
+3. Start menu > RadioFoundry sound card > **Settings** opens the settings file in Notepad. Remove the `#` before `vox` and
+   write `vox = yes`. Save. (Version 0.1.0 has no such entry: `"%LOCALAPPDATA%\Programs\rfsound\rfsound.exe" config`
+   names the file.)
 4. Start menu: Stop, then Start. Status now shows **Hi-Fi Cable Output** as the device to record from, and "and VOX".
 5. **Connect the dummy load again**, and go back to the channel of step 3. Change `rf.conf`:
 

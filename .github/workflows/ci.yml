@@ -77,6 +77,22 @@ jobs:
           & "$d\rfsound.exe" status
           if ($LASTEXITCODE) { Get-Content $env:LOCALAPPDATA\rfsound\rfsound.log; exit 1 }
           Get-Content $env:LOCALAPPDATA\rfsound\rfsound.log
+          # The Settings shortcut opens the file, also with a mistake in it, and leaves the running one's log alone
+          $log = "$env:LOCALAPPDATA\rfsound\rfsound.log"; $size = (Get-Item $log).Length
+          $conf = "$env:APPDATA\rfsound\rfsound.conf"
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\RadioFoundry sound card\Settings.lnk")
+          "Settings: $($s.TargetPath) $($s.Arguments)"
+          foreach ($i in 1, 2) {
+            Start-Process $s.TargetPath $s.Arguments -Wait
+            Start-Sleep 2
+            $n = Get-CimInstance Win32_Process -Filter "Name='notepad.exe'"
+            "Notepad: $($n.CommandLine)"
+            if (-not ("$($n.CommandLine)" -like "*rfsound.conf*")) { throw "Settings didn't open Notepad" }
+            Stop-Process -Name notepad
+            if ($i -eq 1) { Get-Content $conf -TotalCount 5; Add-Content $conf "nonsense = 1" }
+          }
+          Remove-Item $conf
+          if ((Get-Item $log).Length -lt $size) { throw "the log was emptied" }
           Start-Process "$d\unins000.exe" "/VERYSILENT" -Wait
           Start-Sleep 3
           if ((Get-Process rfsoundw -ErrorAction SilentlyContinue) -or (Test-Path "$d\rfsound.exe")) { throw "left behind" }

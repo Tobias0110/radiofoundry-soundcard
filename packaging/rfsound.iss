@@ -24,6 +24,7 @@ Source: "..\README.md"; DestDir: "{app}"
 Name: "{group}\Start RadioFoundry sound card"; Filename: "{app}\rfsoundw.exe"; Parameters: "run"
 Name: "{group}\Stop RadioFoundry sound card"; Filename: "{app}\rfsoundw.exe"; Parameters: "stop"
 Name: "{group}\Status"; Filename: "{cmd}"; Parameters: "/k ""{app}\rfsound.exe"" status"
+Name: "{group}\Settings"; Filename: "{app}\rfsoundw.exe"; Parameters: "config --edit"; Comment: "Opens the settings file in Notepad"
 Name: "{userstartup}\RadioFoundry sound card"; Filename: "{app}\rfsoundw.exe"; Parameters: "run"
 
 [Run]
