@@ -13,7 +13,10 @@ radios. [What was tested, and what wasn't](#what-was-tested).
 
 ## Install
 
-Debian 12 or later, Ubuntu 22.04 or later:
+Download the file for your system from the
+[latest release](https://github.com/Tobias0110/radiofoundry-soundcard/releases/latest): `.deb` for Linux, `.exe` for Windows.
+
+### Debian 12 or later, Ubuntu 22.04 or later
 
 ```sh
 cd ~/Downloads                      # the folder with the .deb file
