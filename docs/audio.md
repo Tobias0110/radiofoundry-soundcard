@@ -31,7 +31,9 @@ radio's clock differs.
   drops or repeats a single sample only when the fill has moved by a whole frame. At 50 ppm that is never within a two
   minute SSTV picture. Frames come whole, so the fill falls in steps of 160 samples: correct while one spare frame is
   left. Correcting later gave underruns at 200 ppm.
-- Transmit: the radio corrects. **Measured**: a 60 s tone stayed within 0.004 ms of a straight line.
+- Transmit: the radio corrects. **Measured**: a 60 s tone stayed within 0.004 ms of a straight line. Its buffer needs one
+  frame more than an even clock gives it: [radio.md](radio.md#usrp-audio). `CUSHION` (4 frames, 7 on Windows) has the frame
+  that goes out early to spare.
 
 ## Traps
 
@@ -40,10 +42,30 @@ radio's clock differs.
 | First 2 s of received audio lost, PulseAudio only | its null sink first takes a block of up to 2 s, then nothing until that has played | `PulseCard._settle()`: ready only when silence flows |
 | One 20 ms block dropped now and then | `F_SETPIPE_SZ` 4096 gives a pipe of **one page**; a partly read page can't be refilled, so writes are cut short | normal pipe, fill limited with `FIONREAD` |
 | Block dropped when another program opens the card | the pipe was still full from the start: 240 ms of delay and no room | drained before "ready"; while idle, silence is skipped if more than 3 frames wait |
+| The tone jumps by 0.8 ms early in 1 of 10 transmissions | the radio's buffer was nearly too empty and repeated samples | `EARLY_TICK`: one captured frame is sent early |
 | VOX transmission loses its end | VOX queues 300 ms before keying; the unkey didn't wait for the queue | `Bridge.drain`: what was captured before the release is sent first |
 | QSSTV half as loud as other programs | it opens two channels and leaves the right one silent; the mix to mono takes the mean | `rfsound_tx` is stereo and `parec --channel-map=front-left` takes the left channel |
 | Direwolf stays keyed 10 s and more | tried first for the line above: `route` inside `plug` in the ALSA device. Waiting for the end of playback (drain) then hangs | keep `60-rfsound.conf` as simple as it is |
 | "already runs" for 10 s after a crash | the state file was believed by its age alone | the process is checked too |
+
+## A busy computer
+
+**Measured** on 4 cores, PipeWire, 20 s of tone for each run, every sent frame recorded:
+
+| Load | Longest time between two frames | Breaks in the sent audio | Silent frames put in by rfsound (`tx_empty`) |
+|---|---|---|---|
+| idle | 21.8 ms | 0 | 0 |
+| 4 busy processes | 28 ms | 2 | 0 |
+| 16 busy processes | 46 to 84 ms | 2 to 6 | 1 to 3 |
+| 16, rfsound and its helpers at nice -11 | 31 to 36 ms | 2 to 4 | 0 to 1 |
+
+- Most breaks are in the sound before we get it: eight recorders with buffers of 20 to 100 ms, at normal and at higher priority,
+  all had the same 8 breaks in 60 s. They come from the playing program or the sound server.
+- The rest is ours, `tx_empty`. A higher priority helps: RealtimeKit gives it without root (`busctl call
+  org.freedesktop.RealtimeKit1 ... MakeThreadHighPriorityWithPID tti PID TID -- -11`). Not built in: two short runs
+  are too little to say how much it helps.
+- The radio's own buffer never ran dry in these runs. These breaks are not the
+  [clicks at the start](radio.md#clicks-at-the-start-of-a-transmission), which come on an idle computer too.
 
 ## PTT
 

@@ -32,10 +32,12 @@ radio's KISS over TCP (port 8001) needs no sound card.
 
 1. Windows with a real radio, and with two cables (VB-CABLE and HiFi-CABLE): the owner does it with
    [windows-test.md](windows-test.md). Everything else on it is tested, see [windows.md](windows.md)
-2. The transmit level of a DM-1701
-3. Radios on a serial cable: **put off by the owner**, they are rare. Would need ADPCM, PPP, a custom firmware build, and
+2. Radios on a serial cable: **put off by the owner**, they are rare. Would need ADPCM, PPP, a custom firmware build, and
    no requests while transmitting. Look at RadioFoundry #1456 first; a DM-32UV is there for tests
 
+Could be improved: a higher priority for rfsound on a busy computer ([audio.md](audio.md#a-busy-computer)).
+
 Not checked: the user service after installing the package; the transmit level of other radios and boards.
-Could be reported to RadioFoundry (nobody has yet): `/status` and rigctld on P25 channels, the MD-9600 V4A/V5
-level, *Mute APRS audio* silencing USRP.
+Could be reported to RadioFoundry (we haven't): **the clicks at the start of a USRP transmission**
+([radio.md](radio.md#clicks-at-the-start-of-a-transmission)), the frame loss on three more radios (#2117), `/status` and
+rigctld on P25 channels, the MD-9600 V4A/V5 and DM-1701 levels, *Mute APRS audio* silencing USRP.

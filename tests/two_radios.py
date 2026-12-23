@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """TRANSMITS. Two radios that hear each other, each with a running rfsound. Use dummy loads, close together.
 
-  python3 tests/two_radios.py A.conf B.conf [packets] [connect] [clock]     the settings files of the two rfsound
+  python3 tests/two_radios.py A.conf B.conf [packets] [singles] [connect] [clock]    the settings files of the two rfsound
 
 packets: 20 packets of 1200 baud each way, decoded from the other radio's sound card
+singles: 20 packets each way, each with its own PTT, as in real use: what goes wrong at the start of a transmission shows
+only here. LEAD=1800 in the environment: ms of flags before each, like Direwolf's TXDELAY (300 if not set)
 connect: two Direwolf make an AX.25 connection (what BBS and Winlink use) and send a text each way, with acknowledgements
 clock: 40 s of a steady tone each way, its timing (SSTV). Needs numpy; only when asked for
 """
 import array
+import math
 import os
 import re
 import socket
@@ -86,6 +89,54 @@ def packets(a, b, d):
                                                      max(map(abs, array.array("h", pcm)))))
     print("       sender %s\n       receiver %s" % (changed(before[0], a.counters()), changed(before[1], b.counters())))
     return got == 20
+
+
+def flags(ms):
+    bits, level = [], 1
+    for bit in (0, 1, 1, 1, 1, 1, 1, 0) * int(ms * 1.2 / 8):
+        level ^= not bit                        # NRZI
+        bits.append(level)
+    phase, out = 0.0, array.array("h")
+    for bit in bits:
+        for _ in range(40):
+            phase += 2 * math.pi * (1200 if bit else 2200) / 48000
+            out.append(int(8000 * math.sin(phase)))
+    return out
+
+
+def singles(a, b, d):
+    n, lead = 20, flags(int(os.environ.get("LEAD", 300)))
+    txt, wav, raw, out = (os.path.join(d, x) for x in ("s.txt", "s.wav", "s.raw", "singles-%s.wav" % b.name))
+    with open(raw, "wb") as f:
+        rec = subprocess.Popen(["parec", "--device=" + b.name + "_rx", "--raw", "--format=s16le", "--rate=48000",
+                                "--channels=1", "--latency-msec=40"], stdout=f)
+        for i in range(n):
+            with open(txt, "w") as t:
+                t.write("N0CALL-1>TEST:single %02d, the quick brown fox jumps over the lazy dog\n" % i)
+            subprocess.run(["gen_packets", "-r", "48000", "-o", wav, txt], check=True, stdout=subprocess.DEVNULL)
+            with wave.open(wav) as w:
+                pcm = array.array("h", w.readframes(w.getnframes()))
+            loud = [k for k, v in enumerate(pcm) if abs(v) > 200]
+            with socket.create_connection(a.rig, 3) as s:
+                s.sendall(b"T 1\n")
+                if s.recv(64).strip() != b"RPRT 0":
+                    raise SystemExit("the radio can't transmit")
+                play((lead + pcm[loud[0]:loud[-1] + 1]).tobytes(), 48000, a.name + "_tx")
+                s.sendall(b"T 0\n")
+                s.recv(64)
+            time.sleep(0.9)
+        rec.terminate()
+        rec.wait()
+    with wave.open(out, "wb") as w, open(raw, "rb") as f:
+        w.setparams((1, 2, 48000, 0, "NONE", ""))
+        w.writeframes(f.read())
+    got = []
+    for fix in "0", "1":
+        r = subprocess.run(["atest", "-P", "A+", "-F", fix, out], capture_output=True, text=True, errors="replace").stdout
+        got.append(len(set(re.findall(r"single (\d\d), the quick brown fox jumps over the lazy dog", r))))
+    print("%s %s -> %s: %d of %d single packets, %d with one wrong bit allowed"
+          % ("ok    " if got[0] == n else "FAILED", a.radio, b.radio, got[0], n, got[1]))
+    return got[0] == n
 
 
 def clock(a, b, d):
@@ -228,7 +279,7 @@ def main():
     d = tempfile.mkdtemp(prefix="rf2-")
     ok = True
     for t in sys.argv[3:] or ("packets", "connect"):
-        if t in ("packets", "clock"):
+        if t in ("packets", "singles", "clock"):
             ok = globals()[t](a, b, d) and ok
             ok = globals()[t](b, a, d) and ok
         else:

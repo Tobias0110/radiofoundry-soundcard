@@ -134,6 +134,10 @@ def cmd_stop(cfg):
         os.kill(s["pid"], signal.SIGTERM)
         if sys.platform == "win32":             # ended at once: the radio stops by itself when frames stop
             os.unlink(_state_path(cfg))
+        for _ in range(50):                     # until it can be started again
+            if read_state(cfg) is None:
+                break
+            time.sleep(0.1)
     print("stopped" if s else "rfsound isn't running")
     return 0
 

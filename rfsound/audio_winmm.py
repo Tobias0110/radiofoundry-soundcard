@@ -189,7 +189,7 @@ class Stream:
 
 class CableCard:
     delay = 0.15                        # from "played", as Windows tells the application, until we have recorded it
-    cushion = 6                         # captured frames kept: Windows is less punctual than Linux
+    cushion = 7                         # captured frames kept: Windows is less punctual than Linux
 
     def __init__(self, tx="auto", rx="auto"):
         self.want = tx, rx

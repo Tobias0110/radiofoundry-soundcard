@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """TRANSMITS on the radio's current channel and measures the signal with an RTL-SDR. Use a dummy load.
 
-  python3 tests/onair_sdr.py [--gain 0.9] [--keep DIR] levels|sstv|packet ...
+  python3 tests/onair_sdr.py [--gain 0.9] [--keep DIR] levels|sstv|packet|clicks ...
   With settings file, for a second radio: -c FILE
 
 Needs numpy, scipy, rtl_sdr, gen_packets and atest (direwolf), and a running rfsound. Audio and PTT take the way an
 application's do. levels: deviation, distortion, frequency response. sstv: a 60 s tone and its phase. packet: 20 packets
-at 1200 baud, decoded by atest with the demodulator Direwolf uses
+at 1200 baud, decoded by atest with the demodulator Direwolf uses. clicks: 5 transmissions of silence, and what isn't
+silent in them (docs/radio.md, "Clicks")
 """
 import argparse
 import json
@@ -162,6 +163,20 @@ def packet(a, hz, d):
     os.replace(d + "/packet.iq", d + "/packet-last.iq")
 
 
+def clicks(a, hz, d):
+    total = 0
+    for _ in range(5):
+        x = transmit(np.zeros(int(3.5 * AF)), a.gain, hz, d + "/clicks.iq")
+        x = np.abs(signal.sosfiltfilt(signal.butter(2, 200, "high", fs=AF, output="sos"), x))
+        lead = int(0.15 * AF)                   # the carrier's own start
+        loud = lead + np.flatnonzero(x[lead:-lead] > max(2000, 8 * np.median(x)))
+        first = loud[np.diff(loud, prepend=-AF) > AF // 100]
+        print("  s after the carrier: " + (" ".join("%.3f (%.0f Hz)" % (i / AF + .01, x[i:i + AF // 100].max())
+                                                    for i in first) or "none"))
+        total += len(first)
+    print("  %d clicks in 5 transmissions" % total)
+
+
 def decoded(path):
     out = subprocess.run(["atest", "-P", "A+", path], capture_output=True, text=True).stdout
     m = re.search(r"(\d+) packets decoded", out)
@@ -175,7 +190,7 @@ def main():
     ap.add_argument("--packets", type=int, default=20)
     ap.add_argument("--scale", type=float, default=1.0, help="levels: the loudest tone, 1 = full scale")
     ap.add_argument("--keep", help="directory for the captures")
-    ap.add_argument("tests", nargs="+", choices=("levels", "sstv", "packet"))
+    ap.add_argument("tests", nargs="+", choices=("levels", "sstv", "packet", "clicks"))
     ap.add_argument("-c", "--config", help="the settings file rfsound runs with")
     a = ap.parse_args()
     global CFG

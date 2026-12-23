@@ -18,7 +18,7 @@ RIGCTL_PORT = 4532
 # The sample peak that an application's full scale becomes. From the radio's board file (fm_tx_nominal_peak), except
 # where it was measured: about 3 kHz deviation on a 25 kHz channel, 1.5 kHz on a 12.5 kHz one, below the limiter
 NOMINAL_PEAK = {"MD-9600": 26000, "DM-1701": 13800, "MD-UV380": 13800}
-MEASURED_PEAK = {("MD-9600", "V4A/V5"): 2080}
+MEASURED_PEAK = {("MD-9600", "V4A/V5"): 2080, ("DM-1701", None): 21000}
 DEFAULT_PEAK = 13800
 
 

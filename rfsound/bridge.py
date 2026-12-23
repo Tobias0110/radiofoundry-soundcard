@@ -16,7 +16,12 @@ from .config import state_path
 log = logging.getLogger("rfsound")
 
 HELLO_S = 10.0          # a keyup 0 frame this often: the radio (and a firewall) keep sending audio to us
-CUSHION = 3             # captured frames kept while not transmitting: evens out the sound server's bursts
+CUSHION = 4             # captured frames kept while not transmitting: evens out the sound server's bursts
+# The radio starts to play once it has 60 ms, and repeats samples (a jump for SSTV) when it has less than 50 on average.
+# So one captured frame goes out early, from this tick of a transmission: after the radio's start, or it would only start
+# sooner. And only while EARLY_SPARE frames wait, or a late sound server would leave a gap
+EARLY_TICK = 10
+EARLY_SPARE = 3
 QUEUE_MAX = 25          # 0.5 s
 
 
@@ -62,7 +67,8 @@ class Bridge:
         self.owners = set()
         self.keyed = False
         self.key_t = self.release_t = 0.0
-        self.drain = 0
+        self.drain = self.ticks = 0
+        self.early = False                      # the early frame of this transmission is sent
         self.tail_extra = 0.0                   # the sound card's own delay
         self.locked_out = False                 # after the time-out, until every PTT is released
         self.key_checked = True
@@ -124,6 +130,8 @@ class Bridge:
             self.release_t = 0.0
             if not self.keyed:
                 self.keyed = True
+                self.ticks = 0
+                self.early = False
                 self.key_t = time.perf_counter()
                 self.key_checked = False
                 self.rx.end()
@@ -238,6 +246,11 @@ class Bridge:
             if self.release_t and now - self.release_t >= self.tail + self.tail_extra and self.drain <= 0:
                 self._unkey()
                 return
+            self.ticks += 1
+            if not self.early and self.ticks >= EARLY_TICK and len(self.txq) >= EARLY_SPARE:
+                self.early = True
+                self.drain -= 1
+                self._send(True, scale(self.txq.popleft(), self.tx_gain))
             self.drain -= 1
             if self.txq:
                 self._send(True, scale(self.txq.popleft(), self.tx_gain))

@@ -276,3 +276,34 @@ def test_a_configured_address_after_unplugging(make, monkeypatch):
 
 def test_a_second_card_has_its_own_state():
     assert config.state_path() != config.state_path("second")
+
+
+def early(waiting, late=()):
+    """The frames sent on each of 40 ticks. One is captured per tick, none on the late ones, which follow later"""
+    b = bridge_mod.Bridge(config.load(os.devnull), FakeCard())
+    sent, ticks, n = [], [], 0
+    b._send = lambda key, pcm=usrp.SILENCE: sent.append(pcm)
+    b.keyed, b.key_t = True, time.perf_counter()
+    b.tx_gain = 1.0
+    b.txq.extend(frame(k + 1) for k in range(waiting))
+    n = waiting
+    for tick in range(1, 41):
+        before = len(sent)
+        b._tx_tick(b.key_t)
+        ticks.append(len(sent) - before)
+        for _ in range(0 if tick in late else 1 + (tick - 1 in late) * len(late)):
+            n += 1
+            b.txq.append(frame(n))
+    return ticks, [struct.unpack("<h", p[:2])[0] for p in sent], b.tx_empty
+
+
+def test_one_frame_goes_out_early_without_a_gap():
+    ticks, peaks, empty = early(4)
+    assert ticks == [1] * (bridge_mod.EARLY_TICK - 1) + [2] + [1] * (40 - bridge_mod.EARLY_TICK)
+    assert peaks == list(range(1, 42)) and empty == 0       # every frame once, in order
+
+
+def test_the_early_frame_waits_for_a_late_sound_server():
+    ticks, peaks, empty = early(4, late=(8, 9, 10))         # two frames are left on tick 10
+    assert ticks[bridge_mod.EARLY_TICK - 1] == 1 and ticks.count(2) == 1
+    assert peaks == list(range(1, 42)) and empty == 0

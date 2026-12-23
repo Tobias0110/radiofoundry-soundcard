@@ -6,8 +6,8 @@
 | `python3 tests/e2e_direwolf.py` | no | a sound server, Direwolf. Stop rfsound first: the device names are fixed | 30 s |
 | `python tests/e2e_windows.py <direwolf folder> [vox]` | no | Windows, VB-CABLE, the official Direwolf. CI runs both at each push | 35 s |
 | `tests/containers.sh` | no | docker | 2 min |
-| `python3 tests/two_radios.py A.conf B.conf packets connect clock` | **yes** | two radios that hear each other, two rfsound, Direwolf | 3 min |
-| `python3 tests/onair_sdr.py levels sstv packet` | **yes** | rfsound running, the radio, RTL-SDR, numpy, scipy | 2 min |
+| `python3 tests/two_radios.py A.conf B.conf packets singles connect clock` | **yes** | two radios that hear each other, two rfsound, Direwolf | 5 min |
+| `python3 tests/onair_sdr.py levels sstv packet clicks` | **yes** | rfsound running, the radio, RTL-SDR, numpy, scipy | 2 min |
 
 ## Test environments
 
@@ -49,6 +49,12 @@ How it fits together:
 | 2026-12-23 | RT3S and MD-9600 on dummy loads, FM 25 kHz, `two_radios.py` | 20 of 20 packets each way. AX.25 connection between two Direwolf: 708 bytes each way in 7.6 s each, nothing repeated |
 | 2026-12-23 | the same radios, steady tone | MD-9600 to RT3S -2.6 ppm, RT3S to MD-9600 -41 ppm, both within 0.003 ms of a straight line |
 | 2026-12-23 | Martin 1 from the MD-9600, received by the RT3S and QSSTV | complete. One lost frame shows as a speck in one line, nothing is shifted |
+| 2026-12-23 | DM-1701 and MD-9600, `two_radios.py` | 20 of 20 packets each way, AX.25 708 bytes each way, 0 REJ. DM-1701 to MD-9600 -51 ppm, back -3 ppm, within 0.002 ms. The first run lost a packet and failed the clock test: that found the jump at the start of a transmission |
+| 2026-12-23 | 10 transmissions each from MD-9600, RT3S and DM-1701, the radio's `slip.repeats` before and after | samples repeated in 3 of 30, with `EARLY_TICK` in 0 of 30 |
+| 2026-12-23 | 20 single packets for each direction and lead-in, `two_radios.py singles` | 0 or 300 ms of lead-in: 15 to 17 of 20 in all 8 runs. 1.8 s: 100 of 100 in 5 runs |
+| 2026-12-23 | 20 s of tone sent on a PC with 4 cores, idle and with 4 or 16 processes that only use CPU | idle: no break. Loaded: 2 to 6 breaks, see [audio.md](audio.md#a-busy-computer) |
+| 2026-12-23 | frames lost with and without HTTP requests, three radios | [radio.md](radio.md#receiving) |
+| 2026-12-23 | the README's Hamlib steps in fresh Debian 12 and Ubuntu 24.04 containers; QSSTV with an empty home | `rigctl` shows the frequency and keys; QSSTV shows it after a restart, not right after OK |
 
 ## Judging SSTV
 
@@ -90,15 +96,21 @@ without beacons can't transmit.
   off means the transmitter is right.
 - Tune 60 kHz beside the carrier: the receiver has a DC spike in the middle.
 - A channel filter narrower than the signal gives nonsense, not a smaller number. When deviation is unknown, start at a
-  low audio level (`--scale 0.1`) and check that it is linear.
+  low audio level (`--scale 0.1`) and check that it is linear. But take the numbers from 0.25 and up: at a very low level
+  `onair_sdr.py` can find the tone's start too early, and the results jump about.
 
 ## Judging results
 
 - "PTT works and all frames arrived" says nothing about the signal: the counters were perfect while the audio was deep in
   the limiter, and also while a P25 channel ignored it.
-- `atest` without options missed the first packet in 2 of 6 recordings that were identical to good ones (correlation
-  1.00, no shift). With `-P A+`, Direwolf 1.7's own default, all decoded. Compare a bad recording with a good one before
-  looking for a fault in the transmitter.
+- **A packet that is lost although its recording looks right is a finding, not a decoder's mood.** The first packet of a
+  transmission was missing in 2 of 6 early recordings, and again in two of the DM-1701's. Their correlation with good ones was
+  above 0.9, so it was put down to `atest`. It was a 2 ms click ([radio.md](radio.md#clicks-at-the-start-of-a-transmission)).
+  What showed it: single packets, each with its own PTT; `atest -F 1` (one wrong bit allowed) decoding what `-F 0` doesn't; then
+  the received signal minus the sent one, filtered to fit it (least squares), whose peaks stand out.
+- **Test the start of a transmission too.** Long transmissions with one PTT, and tests that skip the first half second, hid
+  the clicks. A 1 kHz tone hides what repeats every 0.512 s: use an odd frequency such as 1003.7 Hz.
+- Stop recorders and players that an aborted test leaves behind, before the next one writes into the same file.
 - Don't measure timing by matching packet audio: flags repeat, and the match jumps between them. It showed 500 ppm of
   drift that didn't exist. Use a steady tone and its phase.
 - `gen_packets -n` adds noise that grows with each packet, so not all decode even from the file. Give it a text file with
