@@ -86,6 +86,8 @@ the default output.
 
 ## Development
 
+**What we learned about the radio, audio and testing is in [AGENTS.md](AGENTS.md) and [docs](docs/).**
+
 Python 3.9 or later, standard library only.
 
 ```sh

@@ -179,7 +179,7 @@ def test_with_hamlib(make):
 
 
 def test_radio_address():
-    assert radio.radio_from_host("13.35.103.42") == "12.35.103.42"
+    assert radio.radio_from_host("13.152.116.66") == "12.152.116.66"
     assert radio.radio_from_host("192.168.1.2") is None
     assert radio.radio_from_host(None) is None
 

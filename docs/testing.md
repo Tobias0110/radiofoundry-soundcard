@@ -1,0 +1,44 @@
+# Testing
+
+| Command | Transmits | Needs | Time |
+|---|---|---|---|
+| `python3 -m pytest` | no | nothing (rigctl for one test) | 12 s |
+| `python3 tests/e2e_direwolf.py` | no | a sound server, Direwolf. Stop rfsound first: the device names are fixed | 30 s |
+| `python3 tests/onair_sdr.py levels sstv packet` | **yes** | rfsound running, the radio, RTL-SDR, numpy, scipy | 2 min |
+
+The end-to-end test also belongs in clean Debian and Ubuntu containers with PulseAudio: install the .deb, run
+`pulseaudio --start --exit-idle-time=-1` as a normal user with its own `XDG_RUNTIME_DIR`, then the test. A desktop with
+PipeWire alone missed three bugs ([audio.md](audio.md)). Containers don't cover the user service.
+
+## Results so far
+
+| Date | What | Result |
+|---|---|---|
+| 2026-12-23 | end to end, simulated radio: PipeWire on Ubuntu 24.04; PulseAudio on Debian 12 and 13, Ubuntu 22.04 and 24.04 | both directions without a break, Direwolf decodes itself, no block lost |
+| 2026-12-23 | MD-9600 V4A/V5 on a dummy load, RTL-SDR beside it, 2 m | 40 of 40 packets, a Direwolf beacon, 60 s of tone; levels in [radio.md](radio.md#transmit-level) |
+
+## RTL-SDR beside a transmitter
+
+- **`rtl_sdr -g 0` is automatic gain, not the lowest.** Next to a 5 W radio on a dummy load it clipped 45 % of the samples;
+  so did 20 dB. `-g 0.9` was right. Clipped captures can still decode while every level read from them is wrong:
+  `onair_sdr.py` refuses them.
+- Cheap receivers are off by tens of ppm (30 here: 4.4 kHz on 2 m, 13 kHz on 70 cm). Measure the offset and shift the
+  signal *before* the channel filter. The same error appears in audio timing: a tone 31 ppm off with a carrier 31 ppm
+  off means the transmitter is right.
+- Tune 60 kHz beside the carrier: the receiver has a DC spike in the middle.
+- A channel filter narrower than the signal gives nonsense, not a smaller number. When deviation is unknown, start at a
+  low audio level (`--scale 0.1`) and check that it is linear.
+
+## Judging results
+
+- "PTT works and all frames arrived" says nothing about the signal: the counters were perfect while the audio was deep in
+  the limiter, and also while a P25 channel ignored it.
+- `atest` without options missed the first packet in 2 of 6 recordings that were identical to good ones (correlation
+  1.00, no shift). With `-P A+`, Direwolf 1.7's own default, all decoded. Compare a bad recording with a good one before
+  looking for a fault in the transmitter.
+- Don't measure timing by matching packet audio: flags repeat, and the match jumps between them. It showed 500 ppm of
+  drift that didn't exist. Use a steady tone and its phase.
+- `gen_packets -n` adds noise that grows with each packet, so not all decode even from the file. Give it a text file with
+  one packet per line instead.
+- Direwolf cuts a config path at about 130 characters: "could not open config file". Use a short or relative path.
+- GitHub's runners no longer offer Python 3.9 through setup-python; CI uses the `python:3.9` container.
