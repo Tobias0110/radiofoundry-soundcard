@@ -102,8 +102,7 @@ the default output.
 | Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
 | The package's service start at login | not yet |
 | QSSTV | not yet |
-| Windows | planned next: the same bridge with VB-CABLE |
-| Radios on a serial cable | after Windows |
+| Radios on a serial cable | planned next |
 
 ## Development
 

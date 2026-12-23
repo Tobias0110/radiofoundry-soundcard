@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `python3 -m pytest` | no | nothing (rigctl for one test) | 12 s |
 | `python3 tests/e2e_direwolf.py` | no | a sound server, Direwolf. Stop rfsound first: the device names are fixed | 30 s |
+| `python tests/e2e_windows.py <direwolf folder> [vox]` | no | Windows, VB-CABLE, the official Direwolf. CI runs both at each push | 35 s |
 | `python3 tests/onair_sdr.py levels sstv packet` | **yes** | rfsound running, the radio, RTL-SDR, numpy, scipy | 2 min |
 
 The end-to-end test also belongs in clean Debian and Ubuntu containers with PulseAudio: install the .deb, run

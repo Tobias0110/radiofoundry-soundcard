@@ -7,6 +7,7 @@ What it does and how to use it: [README.md](README.md). **Read the knowledge bas
 |---|---|
 | [docs/radio.md](docs/radio.md) | talk to the radio: addresses, USRP, status, rig control, levels, limits |
 | [docs/audio.md](docs/audio.md) | touch the sound card, timing, buffers or PTT |
+| [docs/windows.md](docs/windows.md) | work on anything for Windows: cables, installer, its traps |
 | [docs/testing.md](docs/testing.md) | run tests, use the radio or an SDR, or judge a measurement |
 | [docs/decisions.md](docs/decisions.md) | wonder why it is built this way, or whether something exists already; open work |
 

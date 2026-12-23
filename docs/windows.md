@@ -44,5 +44,5 @@ binds Windows' own NCM driver on Windows 10 and 11. Written from the documentati
 
 ## Measured in CI
 
-8 s of 1900 Hz each way: no break, phase steps 0.0 degrees between 20 ms blocks. Received full level; an application's
-12000 arrived as 9520 at the radio (before the transmit level, which rfsound sets).
+8 s of 1900 Hz each way: no break, phase steps 0.0 degrees between 20 ms blocks. Full level both
+ways: a peak of 12000 arrived as 12016, and at the radio as 9526 with the simulated radio's transmit level of 0.79.
