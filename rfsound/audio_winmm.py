@@ -22,8 +22,8 @@ HELP = "no virtual audio cable found: install VB-CABLE from https://vb-audio.com
 
 BUFFERS = 16
 PLAY_MAX = 12                       # 240 ms: more would only add delay
-IDLE_MAX = 5
-START = 3                           # silence in front when the player has run empty
+IDLE_MAX = 7
+START = 5                           # silence in front when the player has run empty
 DEAD = 3                            # seconds without captured audio
 
 DWORD_PTR = ctypes.c_size_t
@@ -188,6 +188,9 @@ class Stream:
 
 
 class CableCard:
+    delay = 0.15                        # from "played", as Windows tells the application, until we have recorded it
+    cushion = 6                         # captured frames kept: Windows is less punctual than Linux
+
     def __init__(self, tx="auto", rx="auto"):
         self.want = tx, rx
         self.shared = False                 # one cable for both directions

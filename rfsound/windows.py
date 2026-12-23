@@ -83,8 +83,12 @@ def running(pid):
     return code.value == STILL_ACTIVE
 
 
-def fine_timer():
-    """time.sleep() to 1 ms, not 16"""
+def realtime():
+    """time.sleep() to 1 ms, not 16, and before ordinary programs"""
+    k = ctypes.WinDLL("kernel32")
+    k.GetCurrentProcess.restype = w.HANDLE
+    k.SetPriorityClass.argtypes = [w.HANDLE, w.DWORD]
+    k.SetPriorityClass(k.GetCurrentProcess(), 0x80)         # HIGH_PRIORITY_CLASS
     ctypes.WinDLL("winmm").timeBeginPeriod(1)
 
 

@@ -8,7 +8,6 @@ Two cables: also a beacon of Direwolf itself, keyed by VOX (its Windows version 
 """
 import array
 import os
-import re
 import socket
 import subprocess
 import sys
@@ -55,6 +54,65 @@ class Recorder(threading.Thread):
         return self.pcm
 
 
+def breaks(pcm):
+    """Where a tone breaks off: (seconds, length in ms)"""
+    a = array.array("h", pcm)
+    loud = [i for i in range(0, len(a) - 8, 8) if max(map(abs, a[i:i + 8])) > 2000]
+    return [(round(x / 8000, 2), (y - x) // 8) for x, y in zip(loud, loud[1:]) if y - x > 8]
+
+
+class Watch:
+    """How punctual the card is"""
+
+    def __init__(self, card):
+        self.reset()
+        read, write = card.read, card.write
+        last = {"read": 0, "write": 0}
+
+        def timed(name, f, *a):
+            r = f(*a)
+            t = time.perf_counter()
+            self.late[name].append(t - last[name])
+            last[name] = t
+            return r
+        card.read = lambda: timed("read", read)
+
+        def w(*a):
+            if card._out:
+                self.queue.append(card._out.queued())
+            return timed("write", write, *a)
+        card.write = w
+
+    def reset(self):
+        self.late, self.queue = {"read": [], "write": []}, []
+
+    def __str__(self):
+        s = " ".join("%s every %.0f..%.0f ms" % (k, min(v) * 1e3, max(v) * 1e3) for k, v in self.late.items() if v)
+        s += ", play queue %d..%d" % (min(self.queue), max(self.queue))
+        self.reset()
+        return s
+
+
+class Kiss(threading.Thread):
+    """What Direwolf decodes. Its log comes too late: it buffers when writing to a file"""
+
+    def __init__(self, port):
+        super().__init__(daemon=True)
+        self.s = socket.create_connection(("127.0.0.1", port), 5)
+        self.data = b""
+        self.start()
+
+    def run(self):
+        try:
+            while True:
+                more = self.s.recv(4096)
+                if not more:
+                    return
+                self.data += more
+        except OSError:
+            pass
+
+
 def main(dwdir):
     fails = []
 
@@ -63,7 +121,7 @@ def main(dwdir):
         if not ok:
             fails.append(name)
 
-    windows.fine_timer()
+    windows.realtime()
     print("playback:", audio_winmm.devices("Out"), "\nrecording:", audio_winmm.devices("In"), flush=True)
     tmp = tempfile.mkdtemp(prefix="rfsound-e2e-")
     log = os.path.join(tmp, "direwolf.log")
@@ -71,6 +129,7 @@ def main(dwdir):
     cfg["ptt"]["vox"] = "yes"                   # off by itself with one cable
     radio = FakeRadio()
     card = audio_winmm.CableCard()
+    watch = Watch(card)
     b = Bridge(cfg, card, lambda: ("127.0.0.1", "127.0.0.1"), radio.port, 0, radio.http_port,
                os.path.join(tmp, "status.json"))
     rig = RigServer(b, "127.0.0.1", 0)
@@ -83,6 +142,7 @@ def main(dwdir):
             return 1
         print("cables:", "one" if card.shared else "two", flush=True)
         time.sleep(1)
+        print("  idle:", watch)
 
         r = Recorder(card.names["input"])
         time.sleep(0.7)
@@ -92,6 +152,7 @@ def main(dwdir):
         s, step = phase_steps(pcm)
         check("receive is continuous", s > 7.9 and step < 5, "%.2f s, step %.1f deg, peak %d of 12000"
               % (s, step, max(array.array("h", pcm), default=0)))
+        print("  breaks:", breaks(pcm), watch)
 
         def transmit(pcm, rate):
             n = len(radio.frames)
@@ -108,6 +169,7 @@ def main(dwdir):
 
         pcm = transmit(tone(48000, 8).tobytes(), 48000)
         s, step = phase_steps(pcm)
+        print("  breaks:", breaks(pcm), watch)
         a = array.array("h", pcm)
         tail = next((i for i, v in enumerate(reversed(a)) if abs(v) > 500), len(a)) / 8
         check("transmit is continuous", s > 7.9 and step < 5, "%.2f s, step %.1f deg, peak %d" % (s, step, max(a, default=0)))
@@ -124,16 +186,17 @@ def main(dwdir):
         conf = os.path.join(tmp, "direwolf.conf")
         with open(conf, "w") as f:
             f.write('ADEVICE "%s" "%s"\nARATE 48000\nCHANNEL 0\nMYCALL N0CALL-1\nMODEM 1200\nTXDELAY 30\nAGWPORT 0\n'
-                    "KISSPORT 0\n" % (card.names["input"], card.names["output"]))
+                    "KISSPORT 18001\n" % (card.names["input"], card.names["output"]))
             if not card.shared:
                 f.write('PBEACON delay=0:12 every=30 symbol="car" lat=48^00.00N long=16^00.00E comment="rfsound-vox"\n')
         n = len(radio.frames)
         dw = subprocess.Popen([os.path.join(dwdir, "direwolf.exe"), "-t", "0", "-c", conf], cwd=dwdir,
                               stdout=open(log, "w"), stderr=subprocess.STDOUT)
         time.sleep(4)
+        kiss = Kiss(18001)
 
         def heard(what):
-            return len(re.findall(r"(?m)^\[0\.\d.*" + what, open(log, errors="replace").read()))
+            return what.encode() in kiss.data
         play_from_radio(radio, sent)
         check("Direwolf decodes the packet", wait(lambda: heard("rfsound-hamlib"), 5))
         if not card.shared:

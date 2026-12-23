@@ -163,7 +163,8 @@ def main(argv=None):
     if sys.platform == "win32":
         from . import windows
         windows.redirect_output(os.path.join(os.path.dirname(config.state_path()), "rfsound.log"))
-        windows.fine_timer()
+        if a.cmd == "run":
+            windows.realtime()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(levelname)s: %(message)s")
     try:
         cfg = config.load(a.config)

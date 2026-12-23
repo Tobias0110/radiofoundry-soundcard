@@ -63,6 +63,7 @@ class Bridge:
         self.keyed = False
         self.key_t = self.release_t = 0.0
         self.drain = 0
+        self.tail_extra = 0.0                   # the sound card's own delay
         self.locked_out = False                 # after the time-out, until every PTT is released
         self.key_checked = True
         self.seq = 0
@@ -160,7 +161,6 @@ class Bridge:
     # --- sound card
 
     def _card_loop(self):
-        preroll = 15 if self.vox else CUSHION
         while not self.stop_event.is_set():
             try:
                 self.card.open()
@@ -173,9 +173,11 @@ class Bridge:
             self.card_ok = True
             log.info("sound card ready")
             vox = self.vox
+            self.tail_extra = getattr(self.card, "delay", 0)
             if vox and getattr(self.card, "shared", False):
                 vox = False                     # it would hear, and transmit, what we receive
                 self._warn_once("vox", "VOX needs a second audio cable for receive: it stays off")
+            preroll = 15 if vox else getattr(self.card, "cushion", CUSHION)
             while True:
                 pcm = self.card.read()
                 if pcm is None:
@@ -232,7 +234,7 @@ class Bridge:
                 self.owners.clear()
                 self._unkey()
                 return
-            if self.release_t and now - self.release_t >= self.tail and self.drain <= 0:
+            if self.release_t and now - self.release_t >= self.tail + self.tail_extra and self.drain <= 0:
                 self._unkey()
                 return
             self.drain -= 1
