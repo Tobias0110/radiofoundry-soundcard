@@ -1,7 +1,8 @@
 # The radio
 
 Firmware facts were read in the RadioFoundry source and docs of December 2026, and marked **measured** where they were
-checked on a radio: a TYT MD-9600, board revision V4A/V5, firmware 7cdaf075. The firmware changes quickly: check again.
+checked on a radio: a TYT MD-9600, board revision V4A/V5, firmware 7cdaf075, unless another is named; a Retevis RT3S,
+firmware 99a4c0ca. The firmware changes quickly: check again.
 
 ## Addresses
 
@@ -15,6 +16,10 @@ checked on a radio: a TYT MD-9600, board revision V4A/V5, firmware 7cdaf075. The
 - The DHCP routes send all of 12/8, 13/8 and 225/8 to the radio, and it **transmits** packets for foreign addresses as
   DMR data. After unplugging, the same address goes to the default gateway, the internet. So `radio.py` takes the address
   from the USB adapter (sysfs, by USB ID) and drops the link as soon as the adapter is gone.
+- **Two radios with the same DMR ID have the same address.** Linux then sends everything to one of them, and rfsound on
+  "auto" uses that one. Give each radio its own ID. (A socket bound to the interface with `SO_BINDTODEVICE` reaches a certain
+  one, without root: enough for looking, `curl --interface`; not built into rfsound.) With different IDs both work at
+  once: choose by `address`; "auto" takes the first.
 - Control station mode uses other addresses; finding the radio by the 13 -> 12 rule fails there. `address =` in the
   settings is the way out.
 
@@ -66,7 +71,13 @@ checked on a radio: a TYT MD-9600, board revision V4A/V5, firmware 7cdaf075. The
 - Level: open squelch noise about 7300 rms, peaks 28600, no clipping. Direwolf shows about 110 and prefers 50:
   `rx_gain_db = -6`. It decodes either way.
 - Audio falls 7 dB from 1 to 2.2 kHz (noise measured): a de-emphasized voice response.
-- 6 of 21166 frames were lost in 7 minutes, at least one of them while the radio's status was read.
+- **The radio itself drops a frame now and then**, when it sends anything else at the same time (RadioFoundry #2117, there
+  for the MD-380). **Measured** on MD-9600 and RT3S: `usrp.send_busy` rises exactly by the frames we miss, and Linux
+  drops none. 6 of 21166 in 7 minutes; 0 or 1 in 40 s,
+  also when rfsound asked nothing. So: ask the radio nothing while receiving,
+  and close its web page.
+- **The MD-9600's receive audio runs 41 ppm slow** (measured against an RT3S and the PC; its transmit side and the RT3S are within
+  3 ppm). Received SSTV pictures lean by that, 10 pixels in a Martin 1: QSSTV's Auto Slant corrects it.
 - The radio may send its own APRS beacons on that channel, whatever rfsound does. Look at `/api/view?section=aprs`
   (it holds the owner's callsign and position: private) before blaming the bridge for a transmission.
 
@@ -94,6 +105,8 @@ checked on a radio: a TYT MD-9600, board revision V4A/V5, firmware 7cdaf075. The
 - Audio in the limiter still decodes as packet at times, so "it decodes" doesn't prove the level.
 - Response relative to 1 kHz: 400 Hz -7 dB, 700 Hz -2.5 dB, 1200 Hz +1 dB, 2200 Hz +3 dB, 2700 Hz +2 dB, 3000 Hz 0 dB:
   a weak pre-emphasis, 2 dB between the packet tones.
+- **RT3S (firmware name MD-UV380), measured**: the firmware's level is right. Full scale gives 2.97 kHz at 1 kHz on
+  2 m, 25 kHz, linear, 28 dB signal to noise and distortion. 400 Hz -6.8 dB, 2200 Hz +2.9 dB, 3000 Hz -1 dB.
 - Other radios' levels are unmeasured. `tests/onair_sdr.py --scale 0.1 levels` first, then louder.
 
 ## Limits

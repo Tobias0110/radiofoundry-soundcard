@@ -70,6 +70,11 @@ For packet set the radio's **squelch to 0**: it opens too late and cuts packets.
 **QSSTV**: Options > Configuration. Sound: ALSA, both devices `radiofoundry -- RadioFoundry radio`. CAT: enable it, radio
 model `2 Hamlib,NET rigctl`, serial port `127.0.0.1:4532`, PTT by CAT. The radio's frequency then shows at the bottom.
 
+Turn on **Auto Slant** for receiving: some radios' audio clock is a little off, and pictures lean without it.
+
+**Two radios** (Linux): give each its own DMR ID, and a settings file with `address`, `name` and `rigctl_port`. Then
+run `rfsound -c FILE run` for the second one. Its devices are called RadioFoundry *name* TX and RX.
+
 **Programs without Hamlib**: `rfsound config` creates and names the settings file. Set `vox = yes` there and restart
 with `systemctl --user restart rfsound`. Every sound played to RadioFoundry TX is then transmitted, so never make it
 the default output.
@@ -84,7 +89,7 @@ the default output.
 - The firmware needs audio linking (USRP) with FM. It is in the standard build of the MD-9600, MD-UV380 and DM-1701.
   The MD-380 has it for DMR only. Radios on a serial cable (DM-32UV, DM-1801 Pro, DB25-D PRO, GD-88) send compressed
   audio, which rfsound doesn't support yet.
-- The transmit level is measured on the MD-9600 V4A/V5 only. On other radios compare with a second receiver, and set
+- The transmit level is measured on the MD-9600 V4A/V5 and the RT3S only. On other radios compare with a second receiver, and set
   `tx_gain_db` (`rfsound config`). Start low: too loud is distorted by the radio's limiter.
 - The radio's rig control can't leave a P25, NXDN or YSF channel: choose FM on the radio. `rfsound status` shows the mode.
 - On some radios the received level follows the volume knob.
@@ -98,13 +103,14 @@ the default output.
 | Checked | How |
 |---|---|
 | Transmit on an MD-9600 (V4A/V5), measured with an RTL-SDR | 40 of 40 packets at 1200 baud and a Direwolf beacon decoded. Linear up to full scale: 1 kHz gives 2.1 kHz deviation, signal to noise and distortion 28 dB. A 60 s tone keeps its timing within 0.004 ms (SSTV) |
+| RT3S (MD-UV380 firmware): packets, transmit level | measured: full scale is 3 kHz deviation. 20 of 20 packets to an MD-9600 and back, and an AX.25 connection between two Direwolf |
 | rfsound killed while transmitting | the MD-9600 stopped within 0.8 s |
 | Windows: VB-CABLE, Hamlib PTT, Direwolf, installer | tested on a Windows runner with a simulated radio. Not yet with a real one, nor with two cables |
 | Receive on an MD-9600 | APRS off the air for 7 minutes: 52 packets, an RTL-SDR with a better antenna had 57 |
 | Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
 | The package's service start at login | not yet |
 | QSSTV 9.5.8, both ways | Robot 36 and Martin 1 sent by an MD-9600 and received with an RTL-SDR; received from a simulated radio |
-| Radios on a serial cable | later |
+| Radios on a serial cable | not planned for now |
 
 ## Development
 

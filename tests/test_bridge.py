@@ -257,3 +257,22 @@ def test_a_cable_for_both_directions(make):
     r.card.q.queue.clear()
     assert wait(lambda: len(r.keyed_frames()) > 10)
     assert sum(any(f[3]) for f in r.keyed_frames()) <= 1        # at most a frame captured during the change
+
+
+def test_a_configured_address_after_unplugging(make, monkeypatch):
+    """The way to the radio's address then leads to the internet: nothing may be sent there"""
+    r = make()
+    b = r.b
+    b.cfg["radio"]["address"] = "12.152.116.66"
+    host = {"now": "13.152.116.66"}
+    monkeypatch.setattr(radio, "local_address_for", lambda ip: host["now"])
+    monkeypatch.setattr(radio, "status", lambda ip, port=80: {"radio": "x"} if host["now"].startswith("13.") else None)
+    assert b._find_link() == ("12.152.116.66", "13.152.116.66")
+    b.link = b._find_link()
+    host["now"] = "192.168.1.2"
+    assert b._find_link() is None
+    b.link = r.link
+
+
+def test_a_second_card_has_its_own_state():
+    assert config.state_path() != config.state_path("second")

@@ -14,6 +14,8 @@ This page is about Linux and what both have in common. Windows: [windows.md](win
 `pactl`, `parec` and `pacat` work the same on PulseAudio and on PipeWire's PulseAudio server. **Test on both**: each bug
 below showed on only one of them.
 
+- `[audio] name` replaces `rfsound` in these names, for a second radio. The ALSA device `radiofoundry` stays with the
+  first; `tests/two_radios.py` shows a definition for others.
 - Descriptions with spaces need `sink_properties='device.description="..."'` with both kinds of quotes *inside* the
   argument; other forms are cut at the first space.
 - The helpers get a session of their own (`start_new_session`), and the service uses `KillMode=mixed`. Otherwise Ctrl-C

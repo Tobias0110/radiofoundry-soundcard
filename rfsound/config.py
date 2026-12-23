@@ -1,6 +1,7 @@
 """Settings: built-in defaults, then /etc/rfsound/rfsound.conf, then the user's rfsound.conf"""
 import configparser
 import os
+import re
 import sys
 
 DEFAULTS = """\
@@ -9,6 +10,9 @@ DEFAULTS = """\
 address = auto
 
 [audio]
+# For a second radio: another name gives a second sound card, so that two rfsound can run (Linux). Each needs its own
+# settings file (rfsound -c FILE run) with address, name and rigctl_port
+name = rfsound
 # Transmit level in dB. 0: an application playing at full scale gives about 3 kHz deviation (1.5 kHz on a narrow
 # channel) on radios whose level was measured, the firmware's nominal level on others
 tx_gain_db = 0
@@ -43,12 +47,12 @@ def user_path():
     return os.path.join(base, "rfsound", "rfsound.conf")
 
 
-def state_path():
+def state_path(name="rfsound"):
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     else:
         base = os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache")
-    return os.path.join(base, "rfsound", "status.json")
+    return os.path.join(base, "rfsound", "status.json" if name == "rfsound" else "status-%s.json" % name)
 
 
 class ConfigError(Exception):
@@ -73,6 +77,8 @@ def load(path=None):
                      ("ptt", "tail_ms"), ("ptt", "timeout_s"), ("ptt", "vox_threshold_db"), ("ptt", "vox_hang_ms")):
             cfg.getfloat(s, k)
         cfg.getint("ptt", "rigctl_port")
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,30}", cfg.get("audio", "name")):
+            raise ConfigError("[audio] name: letters, digits and - only")
         cfg.getboolean("ptt", "vox")
     except (OSError, ValueError, configparser.Error) as e:
         raise ConfigError(str(e))

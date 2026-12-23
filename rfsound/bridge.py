@@ -43,7 +43,7 @@ class Bridge:
         self.card_ok = False
         self.find = link_finder or self._find_link
         self.radio_port, self.host_port, self.http_port = radio_port, host_port, http_port
-        self.state_file = state_file or state_path()
+        self.state_file = state_file or state_path(cfg.get("audio", "name"))
         self.rx = usrp.RxBuffer(cfg.getfloat("audio", "rx_buffer_ms"))
         self.rx_gain = 10 ** (cfg.getfloat("audio", "rx_gain_db") / 20)
         self.tx_gain = 1.0
@@ -251,10 +251,13 @@ class Bridge:
         address = self.cfg.get("radio", "address").strip()
         if address.lower() == "auto":
             return radio.find_usb()
-        if self.link is None and radio.status(address, self.http_port) is None:
-            return None
         host = radio.local_address_for(address)
-        return (address, host) if host else None
+        if not host:
+            return None
+        # Another way there, for example the internet after unplugging, only if a radio answers on it
+        if (address, host) != self.link and radio.status(address, self.http_port) is None:
+            return None
+        return address, host
 
     def _link_loop(self):
         hello_t = -1e9
@@ -415,5 +418,5 @@ def default_card(cfg):
         return CableCard(cfg.get("audio", "tx_cable").strip(), cfg.get("audio", "rx_cable").strip())
     if sys.platform.startswith("linux"):
         from .audio_pulse import PulseCard
-        return PulseCard()
+        return PulseCard(cfg.get("audio", "name"))
     raise SystemExit("rfsound runs on Linux and Windows")

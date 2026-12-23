@@ -16,7 +16,7 @@ from .usrp import FRAME_BYTES, FRAME_S, RATE, SILENCE
 
 log = logging.getLogger("rfsound")
 
-TX_SINK, FEED_SINK, RX_SOURCE = "rfsound_tx", "rfsound_feed", "rfsound_rx"
+TX_SINK, RX_SOURCE = "rfsound_tx", "rfsound_rx"        # with the default name
 
 PIPE_MAX = 12 * FRAME_BYTES        # 240 ms: more would only add delay
 IDLE_MAX = 3 * FRAME_BYTES
@@ -50,30 +50,35 @@ def play(pcm, rate, name=TX_SINK):
 
 
 class PulseCard:
-    names = {"output": "RadioFoundry TX (to radio)", "input": "RadioFoundry RX (from radio)"}
+    """name: the beginning of the devices' names, so that several radios can each have a card"""
 
-    def __init__(self):
+    def __init__(self, name="rfsound"):
+        self.tx_sink, self.feed_sink, self.rx_source = name + "_tx", name + "_feed", name + "_rx"
+        self.title = "RadioFoundry" + ("" if name == "rfsound" else " " + name)
+        self.names = {"output": self.title + " TX (to radio)", "input": self.title + " RX (from radio)"}
         self._modules = []
         self._play = self._rec = None
 
     def open(self):
         self._remove_leftovers()
-        self._load("module-null-sink", "sink_name=" + TX_SINK, "rate=48000", "channels=2",
-                   "sink_properties='device.description=\"RadioFoundry TX (to radio)\"'")
-        self._load("module-null-sink", "sink_name=" + FEED_SINK, "rate=48000", "channels=1",
-                   "sink_properties='device.description=\"RadioFoundry internal\"'")
-        self._load("module-remap-source", "source_name=" + RX_SOURCE, "master=" + FEED_SINK + ".monitor", "channels=1", "master_channel_map=mono", "channel_map=mono",
-                   "source_properties='device.description=\"RadioFoundry RX (from radio)\"'")
-        for args in (("set-sink-volume", TX_SINK), ("set-sink-volume", FEED_SINK), ("set-source-volume", RX_SOURCE)):
+        self._load("module-null-sink", "sink_name=" + self.tx_sink, "rate=48000", "channels=2",
+                   "sink_properties='device.description=\"%s\"'" % self.names["output"])
+        self._load("module-null-sink", "sink_name=" + self.feed_sink, "rate=48000", "channels=1",
+                   "sink_properties='device.description=\"%s internal\"'" % self.title)
+        self._load("module-remap-source", "source_name=" + self.rx_source,
+                   "master=" + self.feed_sink + ".monitor", "channels=1", "master_channel_map=mono", "channel_map=mono",
+                   "source_properties='device.description=\"%s\"'" % self.names["input"])
+        for args in (("set-sink-volume", self.tx_sink), ("set-sink-volume", self.feed_sink),
+                     ("set-source-volume", self.rx_source)):
             _pactl(*args, "100%")
         fmt = ["--raw", "--format=s16le", "--rate=%d" % RATE, "--channels=1"]
         # The left channel only: QSSTV leaves the right one silent, and the mean of both would be half as loud
         self._rec = subprocess.Popen(
-            ["parec", "--device=" + TX_SINK + ".monitor", "--latency-msec=20", "--client-name=rfsound",
+            ["parec", "--device=" + self.tx_sink + ".monitor", "--latency-msec=20", "--client-name=rfsound",
              "--stream-name=to radio", "--channel-map=front-left", *fmt], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
             start_new_session=True)
         self._play = subprocess.Popen(
-            ["pacat", "--playback", "--device=" + FEED_SINK, "--latency-msec=60", "--client-name=rfsound",
+            ["pacat", "--playback", "--device=" + self.feed_sink, "--latency-msec=60", "--client-name=rfsound",
              "--stream-name=from radio", *fmt], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
             start_new_session=True)
         os.set_blocking(self._play.stdin.fileno(), False)
@@ -103,7 +108,7 @@ class PulseCard:
         """Devices of an earlier run that was killed"""
         for line in _pactl("list", "short", "modules").splitlines():
             f = line.split("\t")
-            if len(f) >= 3 and any("_name=" + n in f[2] for n in (TX_SINK, FEED_SINK, RX_SOURCE)):
+            if len(f) >= 3 and any("_name=" + n in f[2] for n in (self.tx_sink, self.feed_sink, self.rx_source)):
                 try:
                     _pactl("unload-module", f[0])
                 except AudioError:

@@ -14,11 +14,15 @@ import time
 from . import __version__, config
 
 
+def _state_path(cfg):
+    return config.state_path(cfg.get("audio", "name")) if cfg else config.state_path()
+
+
 def cmd_run(cfg):
     from .bridge import Bridge, default_card
     from .rigserver import RigServer
     server = None
-    old = read_state()
+    old = read_state(cfg)
     if old:
         print("rfsound already runs (process %d)" % old["pid"], file=sys.stderr)
         return 1
@@ -45,10 +49,10 @@ def cmd_run(cfg):
     return 0
 
 
-def read_state():
+def read_state(cfg=None):
     """The running service's state, None if there is none"""
     try:
-        with open(config.state_path()) as f:
+        with open(_state_path(cfg)) as f:
             s = json.load(f)
     except (OSError, ValueError):
         return None
@@ -67,7 +71,7 @@ def read_state():
 
 
 def cmd_status(cfg, as_json=False):
-    s = read_state()
+    s = read_state(cfg)
     if as_json:
         print(json.dumps(s))
         return 0 if s else 1
@@ -99,13 +103,13 @@ def cmd_status(cfg, as_json=False):
 
 def cmd_tone(cfg, hz, seconds):
     """Through the same path an application uses: the sound card and Hamlib PTT"""
-    s = read_state()
+    s = read_state(cfg)
     if sys.platform == "win32":
         from .audio_winmm import play
         device = {"name": s["devices"].get("output")} if s else {}
     else:
         from .audio_pulse import play
-        device = {}
+        device = {"name": cfg.get("audio", "name") + "_tx"}
     if not s:
         print("rfsound isn't running", file=sys.stderr)
         return 1
@@ -124,12 +128,12 @@ def cmd_tone(cfg, hz, seconds):
     return 0
 
 
-def cmd_stop():
-    s = read_state()
+def cmd_stop(cfg):
+    s = read_state(cfg)
     if s:
         os.kill(s["pid"], signal.SIGTERM)
         if sys.platform == "win32":             # ended at once: the radio stops by itself when frames stop
-            os.unlink(config.state_path())
+            os.unlink(_state_path(cfg))
     print("stopped" if s else "rfsound isn't running")
     return 0
 
@@ -178,5 +182,5 @@ def main(argv=None):
     if a.cmd == "tone":
         return cmd_tone(cfg, a.hz, min(a.seconds, 60))
     if a.cmd == "stop":
-        return cmd_stop()
+        return cmd_stop(cfg)
     return cmd_config()

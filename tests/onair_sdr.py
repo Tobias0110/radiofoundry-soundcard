@@ -2,6 +2,7 @@
 """TRANSMITS on the radio's current channel and measures the signal with an RTL-SDR. Use a dummy load.
 
   python3 tests/onair_sdr.py [--gain 0.9] [--keep DIR] levels|sstv|packet ...
+  With settings file, for a second radio: -c FILE
 
 Needs numpy, scipy, rtl_sdr, gen_packets and atest (direwolf), and a running rfsound. Audio and PTT take the way an
 application's do. levels: deviation, distortion, frequency response. sstv: a 60 s tone and its phase. packet: 20 packets
@@ -22,17 +23,22 @@ from scipy import signal
 from scipy.io import wavfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from rfsound.audio_pulse import TX_SINK  # noqa: E402
+from rfsound import config  # noqa: E402
 from rfsound.cli import read_state  # noqa: E402
 
 FS = 240000
 OFFSET = 60000          # the carrier's place in the capture, away from the receiver's DC spike
 AF = 48000
+CFG = config.load()     # -c changes it
 LEAD = 0.5              # carrier before the audio
 
 
+def rig_address():
+    return CFG.get("ptt", "rigctl_host"), CFG.getint("ptt", "rigctl_port")
+
+
 def rig(line):
-    with socket.create_connection(("127.0.0.1", 4532), 3) as s:
+    with socket.create_connection(rig_address(), 3) as s:
         s.sendall(line.encode() + b"\n")
         return s.recv(256).decode().split()
 
@@ -43,12 +49,12 @@ def transmit(audio, gain, hz, path):
     cap = subprocess.Popen(["rtl_sdr", "-f", str(hz - OFFSET), "-s", str(FS), "-g", str(gain), "-n",
                             str(int(secs * FS)), path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.5)
-    with socket.create_connection(("127.0.0.1", 4532), 3) as s:
+    with socket.create_connection(rig_address(), 3) as s:
         s.sendall(b"T 1\n")
         if s.recv(64).strip() != b"RPRT 0":
             raise SystemExit("the radio can't transmit")
         time.sleep(LEAD)
-        subprocess.run(["pacat", "--playback", "--device=" + TX_SINK, "--raw", "--format=s16le", "--rate=48000",
+        subprocess.run(["pacat", "--playback", "--device=" + CFG.get("audio", "name") + "_tx", "--raw", "--format=s16le", "--rate=48000",
                         "--channels=1", "--latency-msec=60"],
                        input=(np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
         s.sendall(b"T 0\n")
@@ -170,8 +176,11 @@ def main():
     ap.add_argument("--scale", type=float, default=1.0, help="levels: the loudest tone, 1 = full scale")
     ap.add_argument("--keep", help="directory for the captures")
     ap.add_argument("tests", nargs="+", choices=("levels", "sstv", "packet"))
+    ap.add_argument("-c", "--config", help="the settings file rfsound runs with")
     a = ap.parse_args()
-    if not read_state():
+    global CFG
+    CFG = config.load(a.config)
+    if not read_state(CFG):
         raise SystemExit("rfsound isn't running")
     hz = int(rig("i")[0])
     print("channel %.4f MHz" % (hz / 1e6))
@@ -180,7 +189,7 @@ def main():
     for t in a.tests:
         print(t, flush=True)
         globals()[t](a, hz, d)
-    print(json.dumps({k: v for k, v in (read_state() or {}).items() if k.startswith(("tx_", "card_", "frames_out"))}))
+    print(json.dumps({k: v for k, v in (read_state(CFG) or {}).items() if k.startswith(("tx_", "card_", "frames_out"))}))
 
 
 if __name__ == "__main__":

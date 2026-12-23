@@ -5,11 +5,37 @@
 | `python3 -m pytest` | no | nothing (rigctl for one test) | 12 s |
 | `python3 tests/e2e_direwolf.py` | no | a sound server, Direwolf. Stop rfsound first: the device names are fixed | 30 s |
 | `python tests/e2e_windows.py <direwolf folder> [vox]` | no | Windows, VB-CABLE, the official Direwolf. CI runs both at each push | 35 s |
+| `tests/containers.sh` | no | docker | 2 min |
+| `python3 tests/two_radios.py A.conf B.conf packets connect clock` | **yes** | two radios that hear each other, two rfsound, Direwolf | 3 min |
 | `python3 tests/onair_sdr.py levels sstv packet` | **yes** | rfsound running, the radio, RTL-SDR, numpy, scipy | 2 min |
 
-The end-to-end test also belongs in clean Debian and Ubuntu containers with PulseAudio: install the .deb, run
-`pulseaudio --start --exit-idle-time=-1` as a normal user with its own `XDG_RUNTIME_DIR`, then the test. A desktop with
-PipeWire alone missed three bugs ([audio.md](audio.md)). Containers don't cover the user service.
+## Test environments
+
+What needs no radio runs on virtual systems, so that nothing is installed on the owner's PC and nothing can transmit.
+
+| Environment | How | Covers | Doesn't cover |
+|---|---|---|---|
+| Desktop with PipeWire | `python3 tests/e2e_direwolf.py` | PipeWire's PulseAudio server | PulseAudio itself |
+| Clean Debian 12, 13, Ubuntu 22.04, 24.04 | `tests/containers.sh`: docker, all at once | installing and removing the .deb, its dependencies, **PulseAudio**, old Python and Direwolf versions | the user service, a desktop |
+| Windows | GitHub's `windows-latest` virtual machine, at each push: `.github/workflows/ci.yml` | Windows' sound with the real VB-CABLE, the official Direwolf, building, installing, running and removing the setup | a real radio, two cables, restarts |
+| QSSTV | `tests/qsstv/run.sh`: docker, a virtual screen, clicks with xdotool | a program with a window; the desktop and the owner's settings stay out of it | |
+
+How it fits together:
+
+- **The simulated radio** (`FakeRadio` in `tests/fakes.py`) is what makes this possible. It speaks USRP and answers
+  `/status` on 127.0.0.1, records what "it transmits", and can play that back as received audio. So one program can hear
+  its own packets without anything on the air.
+- **Containers**: `pulseaudio --start --exit-idle-time=-1` as a normal user with an `XDG_RUNTIME_DIR` of its own is a
+  complete sound server without hardware; null sinks need none.
+- **Windows**: the action `LABSN/sound-ci-helpers` installs VB-CABLE without a click. The runner also needs microphone
+  access in the registry (step "Allow recording"), or recording fails with error 1. To try something on Windows without
+  having it: push a branch, read the log with `gh run view <run> --log`. A round takes 2 minutes. Private repositories
+  pay double minutes for Windows.
+- **QSSTV** in the container uses the PC's sound server through its socket, and rfsound's Hamlib port through
+  `--network host`. So it can also work with the real radio, and then its transmit button **transmits**.
+- **Run all of them after a change to the sound card.** Each found bugs that the others didn't show: three only with
+  PulseAudio, a Direwolf that stayed keyed in all four containers, the changed device name and the timing on Windows, the
+  silent right channel only with QSSTV.
 
 ## Results so far
 
@@ -20,19 +46,31 @@ PipeWire alone missed three bugs ([audio.md](audio.md)). Containers don't cover 
 | 2026-12-23 | MD-9600 receiving APRS off the air, squelch 0, 7 minutes, against an RTL-SDR with a better antenna | 52 packets from the radio's sound card, 57 from the SDR, all 52 among them. Direwolf live on the card: 55 |
 | 2026-12-23 | QSSTV 9.5.8 (Ubuntu 24.04's) with Hamlib PTT, MD-9600 on a dummy load, RTL-SDR | Robot 36 and Martin 1 (119 s): complete pictures, no frame missing, deviation 850 Hz. The grey ramp is within 5 Hz of the ideal |
 | 2026-12-23 | the received Martin 1 from a simulated radio into QSSTV | complete, mode recognized. It leaned by 33 ppm, the RTL-SDR's clock error in the recording; with that taken out, 2 ppm |
+| 2026-12-23 | RT3S and MD-9600 on dummy loads, FM 25 kHz, `two_radios.py` | 20 of 20 packets each way. AX.25 connection between two Direwolf: 708 bytes each way in 7.6 s each, nothing repeated |
+| 2026-12-23 | the same radios, steady tone | MD-9600 to RT3S -2.6 ppm, RT3S to MD-9600 -41 ppm, both within 0.003 ms of a straight line |
+| 2026-12-23 | Martin 1 from the MD-9600, received by the RT3S and QSSTV | complete. One lost frame shows as a speck in one line, nothing is shifted |
 
-## QSSTV without a screen
-
-Run it in a container with Xvfb, xdotool and the host's PulseAudio socket (`--network host`, `PULSE_SERVER`): the desktop
-and the owner's settings stay out of it. Settings are in `~/.config/ON4QZ/qsstv_9.0.conf`: `[SOUND] alsaSelected=true`,
-`inputAudioDevice=radiofoundry -- RadioFoundry radio`, the same for `outputAudioDevice`; `[radio1] enableCAT=true`,
-`radioModel="    2 Hamlib,NET rigctl"`, `serialPort=127.0.0.1:4532`. A model name that doesn't match exactly ends QSSTV
-with "Hash collision!!! Fatal error!!".
+## Judging SSTV
 
 - The `sstv` decoder from GitHub (colaclanth) sets each line by its sync: **it hides a slant**. It also makes two false
   steps in Robot 36's greys. Decode a computer-made picture (`pysstv`) before blaming the radio.
 - A recording made with an RTL-SDR has that receiver's clock error (31 ppm here), and the picture leans by it. Resample
   the recording by the carrier's error first. QSSTV itself doesn't correct it unless Auto Slant is on.
+
+- Programs disagree about the modes: `pysstv`'s Martin 1 is 60 ppm shorter than QSSTV's. Its picture leaned by 58 ppm in
+  QSSTV although the path was right to 2 ppm. Compare pictures from the same program, or use the steady tone.
+
+## Two radios
+
+Two radios on dummy loads beside each other hear each other well (-101 dBm, no noise, with 250 mW). Lowest power is enough.
+
+1. **Each needs its own DMR ID.** With the same ID they have the same address, and Linux talks to one of them only
+   ([radio.md](radio.md#addresses)).
+2. A settings file for each: `[radio] address`, `[audio] name`, `[ptt] rigctl_port`. Start `rfsound -c FILE run` twice.
+3. Both on the same FM channel, then `tests/two_radios.py`.
+
+This is the most complete test there is: both directions through real radios, and with `connect` the change between sending and
+receiving, which nothing else covers.
 
 ## Comparing receive with an SDR
 
