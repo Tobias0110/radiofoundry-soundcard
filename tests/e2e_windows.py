@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 r"""The whole path on Windows with real virtual cables, against a simulated radio. Transmits nothing.
 
-  python tests\e2e_windows.py C:\path\to\direwolf      the folder of the official Windows release
+  python tests\e2e_windows.py C:\path\to\direwolf [vox]      the folder of the official Windows release
 
-One cable: a tone each way, a packet keyed through Hamlib, Direwolf decodes it from the card.
-Two cables: also a beacon of Direwolf itself, keyed by VOX (its Windows version has no Hamlib).
+A tone each way, a packet keyed through Hamlib, Direwolf decodes it from the card.
+vox: a beacon of Direwolf itself keys by VOX (its Windows version has no Hamlib). Nothing is received meanwhile, so
+that one cable is enough here.
 """
 import array
 import os
@@ -113,7 +114,16 @@ class Kiss(threading.Thread):
             pass
 
 
-def main(dwdir, two=False):
+def direwolf(dwdir, tmp, card, extra=""):
+    conf = os.path.join(tmp, "direwolf.conf")
+    with open(conf, "w") as f:
+        f.write('ADEVICE "%s" "%s"\nARATE 48000\nCHANNEL 0\nMYCALL N0CALL-1\nMODEM 1200\nTXDELAY 30\nAGWPORT 0\n'
+                "KISSPORT 18001\n%s" % (card.names["input"], card.names["output"], extra))
+    return subprocess.Popen([os.path.join(dwdir, "direwolf.exe"), "-t", "0", "-c", conf], cwd=dwdir,
+                            stdout=open(os.path.join(tmp, "direwolf.log"), "w"), stderr=subprocess.STDOUT)
+
+
+def main(dwdir, vox=False):
     fails = []
 
     def check(name, ok, detail=""):
@@ -128,12 +138,9 @@ def main(dwdir, two=False):
     cfg = config.load(os.devnull)
     cfg["ptt"]["vox"] = "yes"                   # off by itself with one cable
     radio = FakeRadio()
-    if two:                                     # the same driver twice: only the number in the name differs
-        def number(names, second):
-            return next(i for i, n in enumerate(names) if "(VB-Audio Vir" in n.replace("(2- ", "(") and
-                        ("(2- " in n) == second and "16 Ch" not in n)
-        audio_winmm.choose = lambda outs, ins, *_: tuple((number(outs, k), number(ins, k)) for k in (False, True))
     card = audio_winmm.CableCard()
+    if vox:
+        type(card).shared = property(lambda self: False, lambda self, v: None)
     watch = Watch(card)
     b = Bridge(cfg, card, lambda: ("127.0.0.1", "127.0.0.1"), radio.port, 0, radio.http_port,
                os.path.join(tmp, "status.json"))
@@ -148,6 +155,22 @@ def main(dwdir, two=False):
         print("cables:", "one" if card.shared else "two", flush=True)
         time.sleep(1)
         print("  idle:", watch)
+
+        if vox:
+            n = len(radio.frames)
+            dw = direwolf(dwdir, tmp, card, 'PBEACON delay=0:03 every=30 symbol="car" lat=48^00.00N long=16^00.00E '
+                                            'comment="rfsound-vox"\n')
+            check("Direwolf keys the radio by VOX", wait(lambda: b.keyed, 20))
+            check("and lets it go", wait(lambda: not b.keyed, 10))
+            time.sleep(0.1)
+            wav = os.path.join(tmp, "sent.wav")
+            with wave.open(wav, "wb") as f:
+                f.setparams((1, 2, 8000, 0, "NONE", ""))
+                f.writeframes(b"".join(x[3] for x in radio.frames[n:] if x[1]))
+            r = subprocess.run([os.path.join(dwdir, "atest.exe"), "-P", "A+", wav], capture_output=True, text=True,
+                               errors="replace")
+            check("the beacon decodes", "rfsound-vox" in r.stdout, "" if "rfsound-vox" in r.stdout else r.stdout)
+            return 1 if fails else 0
 
         r = Recorder(card.names["input"])
         time.sleep(0.7)
@@ -188,15 +211,7 @@ def main(dwdir, two=False):
                        stdout=subprocess.DEVNULL)
         with wave.open(wav) as f:
             sent = transmit(f.readframes(f.getnframes()), 48000)
-        conf = os.path.join(tmp, "direwolf.conf")
-        with open(conf, "w") as f:
-            f.write('ADEVICE "%s" "%s"\nARATE 48000\nCHANNEL 0\nMYCALL N0CALL-1\nMODEM 1200\nTXDELAY 30\nAGWPORT 0\n'
-                    "KISSPORT 18001\n" % (card.names["input"], card.names["output"]))
-            if not card.shared:
-                f.write('PBEACON delay=0:12 every=30 symbol="car" lat=48^00.00N long=16^00.00E comment="rfsound-vox"\n')
-        n = len(radio.frames)
-        dw = subprocess.Popen([os.path.join(dwdir, "direwolf.exe"), "-t", "0", "-c", conf], cwd=dwdir,
-                              stdout=open(log, "w"), stderr=subprocess.STDOUT)
+        dw = direwolf(dwdir, tmp, card)
         time.sleep(4)
         kiss = Kiss(18001)
 
@@ -204,12 +219,6 @@ def main(dwdir, two=False):
             return what.encode() in kiss.data
         play_from_radio(radio, sent)
         check("Direwolf decodes the packet", wait(lambda: heard("rfsound-hamlib"), 5))
-        if not card.shared:
-            check("Direwolf keys the radio by VOX", wait(lambda: b.keyed, 20))
-            wait(lambda: not b.keyed, 10)
-            time.sleep(0.1)
-            play_from_radio(radio, b"".join(f[3] for f in radio.frames[n:] if f[1]))
-            check("Direwolf decodes its beacon", wait(lambda: heard("rfsound-vox"), 5))
         check("no frame was lost", b.rx.lost == b.rx.underruns == b.rx.overflows == 0 and b.card_drops == 0,
               str({k: v for k, v in b.state().items() if k.startswith(("rx_", "tx_", "card"))}))
         if fails:
@@ -225,4 +234,4 @@ def main(dwdir, two=False):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], "two" in sys.argv[2:]))
+    sys.exit(main(sys.argv[1], "vox" in sys.argv[2:]))

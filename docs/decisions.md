@@ -22,6 +22,8 @@ radio's KISS over TCP (port 8001) needs no sound card.
 | Hamlib server for PTT, not a virtual serial port | the same on Windows, no driver; Direwolf, QSSTV, fldigi and WSJT-X speak it |
 | `pactl` / `parec` / `pacat`, not PipeWire's own tools | one code for PulseAudio and PipeWire, Debian 12 to Ubuntu 24.04 |
 | No own audio driver on Windows: VB-CABLE | a driver would have to be signed |
+| VB-CABLE isn't in our installer, which opens its page | VB-Audio allows bundling, but only if the user sees whose it is and can donate |
+| WinMM through `ctypes` | in every Windows, resamples by itself, nothing to install |
 | Python, standard library only | nothing to install beside the package; one block every 20 ms is little work |
 | User service, not a system service | the sound server belongs to the user's session |
 | MIT | the owner's choice, as RadioFoundry |
@@ -29,8 +31,8 @@ radio's KISS over TCP (port 8001) needs no sound card.
 ## Open work, in the order the owner wants
 
 1. QSSTV with a real picture
-2. Windows with VB-CABLE. Linux only today: finding the USB adapter (`radio.find_usb`), `fcntl` and `termios` in
-   `audio_pulse.py`, the choice in `default_card()`
+2. Windows with a real radio, and with two cables (VB-CABLE and HiFi-CABLE). Everything else on it is tested, see
+   [windows.md](windows.md)
 3. Radios on a serial cable: ADPCM, PPP, no requests while transmitting
 
 Not checked: the user service after installing the package; the transmit level of other radios and boards.

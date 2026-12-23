@@ -1,5 +1,7 @@
 # Sound card, timing and PTT
 
+This page is about Linux and what both have in common. Windows: [windows.md](windows.md).
+
 ## Devices
 
 | Name | What |

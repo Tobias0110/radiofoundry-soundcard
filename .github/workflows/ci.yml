@@ -52,23 +52,8 @@ jobs:
           Expand-Archive dw.zip $env:RUNNER_TEMP\dw
       - name: End to end, one cable
         run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName
-      - name: Second cable
-        id: second
-        continue-on-error: true
-        timeout-minutes: 3
-        # The driver once more. HiFi-CABLE, what users take, shows its devices only after a restart
-        run: |
-          cd (Get-ChildItem "$env:RUNNER_WORKSPACE\..\_actions\LABSN\sound-ci-helpers\*\windows")[0].Parent.FullName
-          cd windows
-          .\devcon.exe install vbcable\vbMmeCable64_win10.inf VBAudioVACWDM
-          Restart-Service AudioEndpointBuilder -Force; Restart-Service AudioSrv -Force
-          Start-Sleep 5
-          Get-PnpDevice -Class AudioEndpoint, MEDIA | Format-Table Status, FriendlyName
-          cd $env:GITHUB_WORKSPACE
-          python -c "from rfsound import audio_winmm as a; print(a.devices('Out'), a.devices('In')); assert sum('Output' in n for n in a.devices('In')) == 2"
-      - name: End to end, two cables
-        if: steps.second.outcome == 'success'
-        run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName two
+      - name: Direwolf with VOX
+        run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName vox
   windows-setup:
     runs-on: windows-latest
     timeout-minutes: 15

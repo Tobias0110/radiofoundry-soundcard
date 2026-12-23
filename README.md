@@ -1,6 +1,6 @@
 # RadioFoundry sound card
 
-Use a radio with [RadioFoundry](https://radiofoundry.org) firmware as a sound card on Linux: Direwolf, QSSTV and other
+Use a radio with [RadioFoundry](https://radiofoundry.org) firmware as a sound card on Linux and Windows: Direwolf, QSSTV and other
 programs receive and transmit through it with nothing but the USB cable.
 
 ```
@@ -25,7 +25,24 @@ rfsound status
 
 Without a desktop session (a Raspberry Pi in the attic): `sudo loginctl enable-linger $USER`.
 
+### Windows 10 and 11
+
+1. Install [VB-CABLE](https://vb-audio.com/Cable/), a virtual audio cable (donationware by VB-Audio), and restart.
+2. In Windows' sound settings choose your **speakers** as the default output again. Otherwise every system sound goes to
+   the radio.
+3. Run `radiofoundry-soundcard_0.1.0_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with Windows.
+4. On the radio choose **Tools > USB network** and an FM channel. Start menu > RadioFoundry sound card > **Status** names
+   the two devices for your program.
+
+If the sound card stays "not available", allow desktop apps to use the microphone in Windows' privacy settings.
+
+**Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable: install
+[HiFi-CABLE](https://vb-audio.com/Cable/) too, restart, set `vox = yes` in the settings file (`rfsound config` names it),
+and use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"` without a `PTT` line.
+
 ## Set up your program
+
+On Windows take the two device names from the status instead.
 
 | Setting | Value |
 |---|---|
@@ -80,6 +97,7 @@ the default output.
 |---|---|
 | Transmit on an MD-9600 (V4A/V5), measured with an RTL-SDR | 40 of 40 packets at 1200 baud and a Direwolf beacon decoded. Linear up to full scale: 1 kHz gives 2.1 kHz deviation, signal to noise and distortion 28 dB. A 60 s tone keeps its timing within 0.004 ms (SSTV) |
 | rfsound killed while transmitting | the MD-9600 stopped within 0.8 s |
+| Windows: VB-CABLE, Hamlib PTT, Direwolf, installer | tested on a Windows runner with a simulated radio. Not yet with a real one, nor with two cables |
 | Receive on an MD-9600 | APRS off the air for 7 minutes: 52 packets, an RTL-SDR with a better antenna had 57 |
 | Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
 | The package's service start at login | not yet |
