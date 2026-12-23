@@ -133,7 +133,11 @@ MD-9600's speaker too. Later there are none.
 - **Harm**: about 15 % of single packets with a usual lead-in (300 ms) were lost, 26 of 160, in all four
   directions tested. A click makes one bit wrong: all but 3 of them decode when the decoder may correct one bit. In an SSTV
   picture it can hit the header or the first lines.
-- **What to do**: 1.8 s of lead-in, `TXDELAY 180` in Direwolf: 100 of 100. The receiving station can set `FIX_BITS 1`.
+- **What to do**: 1.8 s of lead-in, `TXDELAY 180` in Direwolf: 100 of 100. The receiving station can set `FIX_BITS 1`,
+  which is off by default: 157 of the 160 decoded instead of 134, by live Direwolf 1.7 as by `atest -F 1`.
+- **AX.25 connections suffer less** (`TXDELAY 40`): in 5 connections 74 of 75 frames arrived. A click destroys only about one
+  packet in eight that it hits; control frames are too short to be hit often; and with several frames in one transmission, only
+  the first is within the 1.8 s. The test with single packets is the worst case: each lies completely in that time.
 - **Not the cause**, each ruled out by a measurement: rfsound (a bare script that sends USRP frames gives the same; the
   frames we send are clean), the sound server, requests to the radio (150 while transmitting, no click near them), a
   slip in the radio's buffer (counters stay 0, the tone's phase is the same before and after), the other radios (they

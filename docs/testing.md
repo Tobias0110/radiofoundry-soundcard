@@ -53,6 +53,7 @@ How it fits together:
 | 2026-12-23 | 10 transmissions each from MD-9600, RT3S and DM-1701, the radio's `slip.repeats` before and after | samples repeated in 3 of 30, with `EARLY_TICK` in 0 of 30 |
 | 2026-12-23 | 20 single packets for each direction and lead-in, `two_radios.py singles` | 0 or 300 ms of lead-in: 15 to 17 of 20 in all 8 runs. 1.8 s: 100 of 100 in 5 runs |
 | 2026-12-23 | 20 s of tone sent on a PC with 4 cores, idle and with 4 or 16 processes that only use CPU | idle: no break. Loaded: 2 to 6 breaks, see [audio.md](audio.md#a-busy-computer) |
+| 2026-12-23 | 5 more AX.25 connections, DM-1701 and MD-9600, `TXDELAY 40` | all complete, 7.6 s for each text; 74 of 75 frames heard |
 | 2026-12-23 | frames lost with and without HTTP requests, three radios | [radio.md](radio.md#receiving) |
 | 2026-12-23 | the README's Hamlib steps in fresh Debian 12 and Ubuntu 24.04 containers; QSSTV with an empty home | `rigctl` shows the frequency and keys; QSSTV shows it after a restart, not right after OK |
 

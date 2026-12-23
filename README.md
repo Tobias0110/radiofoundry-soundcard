@@ -128,7 +128,10 @@ another program sends something through it, or when you add a beacon (`PBEACON`)
 > | Setting | Good for | In our tests |
 > |---|---|---|
 > | `TXDELAY 180` | single packets that nobody acknowledges | 100 of 100 packets arrived |
-> | `TXDELAY 40` | connections (BBS, Winlink), where lost packets are repeated; busy channels such as APRS | two connections worked, all text arrived. Of single packets with a 0.3 s lead-in only 66 of 80 arrived |
+> | `TXDELAY 40` | connections (BBS, Winlink), where lost packets are repeated; busy channels such as APRS | 7 connections worked, all text arrived. Of single packets with a 0.3 s lead-in only 66 of 80 arrived |
+>
+> **`FIX_BITS 1`** in the configuration of the *receiving* station lets Direwolf repair one wrong bit. It is off if not set. With it,
+> 157 of 160 packets with a short lead-in were decoded instead of 134.
 
 On the radio set the **squelch to 0** for packet: otherwise it opens too late and cuts packets. On the APRS frequency
 also turn off **APRS > Mute APRS audio**, or the radio sends silence.
@@ -218,7 +221,7 @@ side by side, 2 m FM, 25 kHz. The sound took the same way as yours: program, sou
 | 20 packets in one transmission, 1200 baud | 20 of 20 | 20 of 20 | 60 of 60 (3 runs) | 58 of 60 (3 runs) |
 | Single packets, 1.8 s lead-in | 20 of 20 | 40 of 40 | 20 of 20 | 20 of 20 |
 | Single packets, 0 or 0.3 s lead-in | 34 of 40 | 34 of 40 | 34 of 40 | 32 of 40 |
-| Direwolf to Direwolf, AX.25 connection, 708 bytes | 7.6 s, complete | 7.6 s, complete | 7.6 s, complete | 7.6 s, complete |
+| Direwolf to Direwolf, AX.25 connection, 708 bytes | 7.6 s, complete | 7.6 s, complete | 7.6 s, complete (6 runs) | 7.6 s, complete (6 runs) |
 | 40 s tone, timing (matters for SSTV) | within 0.003 ms | within 0.003 ms | within 0.002 ms | within 0.003 ms |
 
 Nearly all losses come from the firmware's clicks at the start of a transmission: all but 3 of the 26 lost single packets
