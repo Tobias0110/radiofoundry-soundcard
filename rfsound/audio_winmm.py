@@ -15,6 +15,9 @@ log = logging.getLogger("rfsound")
 
 # In the order "auto" takes them: the first for transmit, the second for receive
 CABLES = ("CABLE", "Hi-Fi Cable", "CABLE-A", "CABLE-B", "CABLE-C", "CABLE-D")
+# Their drivers. Windows also shows a cable as "Speakers (VB-Audio Virtual Cable)", depending on how it was installed
+DRIVERS = {"cable": "vb-audio virtual cable", "hi-fi cable": "vb-audio hi-fi cable", "cable-a": "vb-audio cable a",
+           "cable-b": "vb-audio cable b", "cable-c": "vb-audio cable c", "cable-d": "vb-audio cable d"}
 HELP = "no virtual audio cable found: install VB-CABLE from https://vb-audio.com/Cable/ and restart Windows"
 
 BUFFERS = 16
@@ -93,23 +96,27 @@ def devices(direction):
 
 
 def _match(names, cable, side):
-    for start in (cable + " " + side, cable):           # some cables have the same name on both sides
+    names, cable = [n.lower() for n in names], cable.lower()
+    for start in (cable + " " + side, cable + " ("):    # some cables have the same name on both sides
         for i, n in enumerate(names):
-            if n.lower().startswith(start.lower()):
+            if n.startswith(start):
                 return i
+    for i, n in enumerate(names):
+        driver = n.partition("(")[2].rstrip(")")        # possibly cut short
+        if len(driver) >= 12 and DRIVERS.get(cable, "").startswith(driver) and "16 ch" not in n and "16ch" not in n:
+            return i
     return None
 
 
 def find_cable(cable, outs, ins):
     """(number to play to, number to record from) or None"""
-    a, b = _match(outs, cable, "Input"), _match(ins, cable, "Output")
+    a, b = _match(outs, cable, "input"), _match(ins, cable, "output")
     return None if a is None or b is None else (a, b)
 
 
 def choose(outs, ins, tx="auto", rx="auto"):
     """The cables for transmit and receive: ((play, record), (play, record))"""
-    found = [c for c in CABLES if _match(outs, c + " Input", "") is not None and
-             _match(ins, c + " Output", "") is not None]
+    found = [c for c in CABLES if find_cable(c, outs, ins)]
     if tx.lower() == "auto":
         tx = next((c for c in found if c.lower() != rx.lower()), rx if rx.lower() != "auto" else None)
     if tx is None:

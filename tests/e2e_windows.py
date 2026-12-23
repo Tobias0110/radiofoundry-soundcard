@@ -124,7 +124,7 @@ def main(dwdir):
         conf = os.path.join(tmp, "direwolf.conf")
         with open(conf, "w") as f:
             f.write('ADEVICE "%s" "%s"\nARATE 48000\nCHANNEL 0\nMYCALL N0CALL-1\nMODEM 1200\nTXDELAY 30\nAGWPORT 0\n'
-                    "KISSPORT 0\n" % (card.names["input"].split(" (")[0], card.names["output"].split(" (")[0]))
+                    "KISSPORT 0\n" % (card.names["input"], card.names["output"]))
             if not card.shared:
                 f.write('PBEACON delay=0:12 every=30 symbol="car" lat=48^00.00N long=16^00.00E comment="rfsound-vox"\n')
         n = len(radio.frames)

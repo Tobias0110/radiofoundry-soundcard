@@ -20,6 +20,7 @@ def test_choosing_cables():
     assert c(OUTS, INS, "CABLE-A", "CABLE") == ((1, 2), (3, 1))
     assert c(OUTS, INS, rx="CABLE") == ((2, 3), (3, 1))
     assert c(["Line 1 (Virtual Audio Cable)"], ["Line 1 (Virtual Audio Cable)"], "Line 1") == ((0, 0), (0, 0))
+    assert c(["CABLE In 16 Ch (VB-Audio Virtua", "Speakers (VB-Audio Virtual Cabl"], INS) == ((1, 1), (1, 1))
     for args in ((OUTS[:1], INS[:1]), (OUTS, INS, "Nothing")):
         with pytest.raises(audio_winmm.AudioError):
             c(*args)
