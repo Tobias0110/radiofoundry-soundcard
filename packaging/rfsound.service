@@ -1,0 +1,15 @@
+[Unit]
+Description=RadioFoundry radio as a sound card
+Documentation=file:///usr/share/doc/radiofoundry-soundcard/README.md
+After=pipewire-pulse.service pulseaudio.service
+ConditionUser=!root
+
+[Service]
+ExecStart=/usr/bin/rfsound run
+# rfsound ends its own helper processes and removes the devices
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

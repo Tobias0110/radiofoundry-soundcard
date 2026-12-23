@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && command -v systemctl >/dev/null; then
+	if [ -d /run/systemd/system ]; then
+		for dir in /run/user/*; do
+			uid=${dir##*/}
+			[ -S "$dir/bus" ] && [ "$uid" != 0 ] || continue
+			user=$(getent passwd "$uid" | cut -d: -f1)
+			[ -n "$user" ] || continue
+			systemctl --user -M "$user@" stop rfsound.service >/dev/null 2>&1 || true
+		done
+	fi
+	systemctl --global disable rfsound.service >/dev/null 2>&1 || true
+fi

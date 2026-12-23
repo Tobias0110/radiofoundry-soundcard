@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && command -v systemctl >/dev/null; then
+	systemctl --global enable rfsound.service >/dev/null 2>&1 || true
+	# Start it for everyone who is logged in; for others it starts at their next login
+	if [ -d /run/systemd/system ]; then
+		for dir in /run/user/*; do
+			uid=${dir##*/}
+			[ -S "$dir/bus" ] && [ "$uid" != 0 ] || continue
+			user=$(getent passwd "$uid" | cut -d: -f1)
+			[ -n "$user" ] || continue
+			systemctl --user -M "$user@" daemon-reload >/dev/null 2>&1 || true
+			systemctl --user -M "$user@" restart rfsound.service >/dev/null 2>&1 || true
+		done
+	fi
+fi

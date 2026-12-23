@@ -1,0 +1,103 @@
+# RadioFoundry sound card
+
+Use a radio with [RadioFoundry](https://radiofoundry.org) firmware as a sound card on Linux: Direwolf, QSSTV and other
+programs receive and transmit through it with nothing but the USB cable.
+
+```
+Direwolf, QSSTV ... <-> virtual sound card <-> rfsound <-> USRP over USB <-> radio
+        '-- PTT (Hamlib NET rigctl) -------------'
+```
+
+## Install
+
+Debian 12 or later, Ubuntu 22.04 or later:
+
+```sh
+sudo apt install ./radiofoundry-soundcard_0.1.0_all.deb
+```
+
+It starts with your desktop session. On the radio choose **Tools > USB network** ("Switch USB to network") and an **FM
+channel**. Then check:
+
+```sh
+rfsound status
+```
+
+Without a desktop session (a Raspberry Pi in the attic): `sudo loginctl enable-linger $USER`.
+
+## Set up your program
+
+| Setting | Value |
+|---|---|
+| Sound output (to the radio) | **RadioFoundry TX**, or the ALSA device `radiofoundry` |
+| Sound input (from the radio) | **RadioFoundry RX**, or the ALSA device `radiofoundry` |
+| PTT / rig | **Hamlib NET rigctl** (model 2), address `127.0.0.1:4532` |
+
+Use this address, not the radio's own port 4532: the radio's would transmit its microphone.
+
+**Direwolf** (`direwolf.conf`):
+
+```
+ADEVICE radiofoundry
+ARATE 48000
+CHANNEL 0
+MODEM 1200
+PTT RIG 2 127.0.0.1:4532
+```
+
+**QSSTV**: Options > Configuration. Sound: ALSA, both devices `radiofoundry` (or PulseAudio, and choose the devices in
+`pavucontrol`). CAT: enable it, "Hamlib NET rigctl", `127.0.0.1:4532`, PTT by CAT. *Not tried yet, see Status.*
+
+**Programs without Hamlib**: `rfsound config` creates and names the settings file. Set `vox = yes` there and restart
+with `systemctl --user restart rfsound`. Every sound played to RadioFoundry TX is then transmitted, so never make it
+the default output.
+
+`rfsound tone` transmits a 1 kHz test tone for 3 seconds.
+
+## Limits
+
+- **FM channels only.** DMR's voice codec destroys data and picture signals.
+- **1200 baud packet, not 9600**: the audio is 8 kHz, voice bandwidth.
+- **3 minutes per transmission**, the radio's own limit. The longest SSTV modes (PD240, PD290) don't fit.
+- The firmware needs audio linking (USRP) with FM. It is in the standard build of the MD-9600, MD-UV380 and DM-1701.
+  The MD-380 has it for DMR only. Radios on a serial cable (DM-32UV, DM-1801 Pro, DB25-D PRO, GD-88) send compressed
+  audio, which rfsound doesn't support yet.
+- On some radios the received level follows the volume knob.
+- One program at a time can use the radio's audio: stop AllStarLink or DVSwitch on the same radio first.
+
+> In network mode the radio sends packets for other 12.x, 13.x and 225.x addresses out on the air as DMR data. Keep it on
+> a channel you may transmit on, with an antenna or a dummy load. rfsound sends only to the radio's own address.
+
+## Status
+
+| Checked | How |
+|---|---|
+| Transmit on an MD-9600 | a tone and a Direwolf packet into a dummy load: the radio got every frame, without underruns. The signal itself has not been measured or decoded off the air |
+| rfsound killed while transmitting | the MD-9600 stopped within 0.8 s |
+| Receive on an MD-9600 | not yet with a signal |
+| Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
+| The package's service start at login | not yet |
+| QSSTV | not yet |
+| Windows | planned: the same bridge with VB-CABLE |
+
+## Development
+
+Python 3.9 or later, standard library only.
+
+```sh
+python3 -m rfsound -v run          # from the source tree (stop the service first)
+python3 -m pytest                  # simulated radio and sound card
+python3 tests/e2e_direwolf.py      # real sound server and Direwolf, simulated radio; transmits nothing
+packaging/build-deb.sh             # dist/*.deb
+```
+
+| File | Content |
+|---|---|
+| `usrp.py` | the USRP frame; the receive buffer |
+| `radio.py` | finding the radio, its status |
+| `audio_pulse.py` | the virtual sound card on PulseAudio and PipeWire |
+| `bridge.py` | PTT, the 20 ms clock, the link |
+| `rigserver.py` | the Hamlib server |
+
+Safety: the radio stops when a program releases PTT, disconnects, or transmits longer than `timeout_s`; when rfsound
+stops sending for 0.3 s, the firmware stops by itself.
