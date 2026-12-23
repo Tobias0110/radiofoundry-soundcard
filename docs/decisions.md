@@ -30,10 +30,9 @@ radio's KISS over TCP (port 8001) needs no sound card.
 
 ## Open work, in the order the owner wants
 
-1. QSSTV with a real picture
-2. Windows with a real radio, and with two cables (VB-CABLE and HiFi-CABLE). Everything else on it is tested, see
-   [windows.md](windows.md)
-3. Radios on a serial cable: ADPCM, PPP, no requests while transmitting
+1. Windows with a real radio, and with two cables (VB-CABLE and HiFi-CABLE): the owner does it with
+   [windows-test.md](windows-test.md). Everything else on it is tested, see [windows.md](windows.md)
+2. **Not to be started before the owner has talked about it.** Radios on a serial cable: ADPCM, PPP, no requests while transmitting
 
 Not checked: the user service after installing the package; the transmit level of other radios and boards.
 Could be reported to RadioFoundry (nobody has yet): `/status` and rigctld on P25 channels, the MD-9600 V4A/V5

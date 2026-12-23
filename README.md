@@ -36,6 +36,8 @@ Without a desktop session (a Raspberry Pi in the attic): `sudo loginctl enable-l
 
 If the sound card stays "not available", allow desktop apps to use the microphone in Windows' privacy settings.
 
+Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
+
 **Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable: install
 [HiFi-CABLE](https://vb-audio.com/Cable/) too, restart, set `vox = yes` in the settings file (`rfsound config` names it),
 and use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"` without a `PTT` line.
@@ -65,8 +67,8 @@ PTT RIG 2 127.0.0.1:4532
 For packet set the radio's **squelch to 0**: it opens too late and cuts packets. On the APRS frequency also turn off
 **APRS > Mute APRS audio** on the radio, or it sends silence.
 
-**QSSTV**: Options > Configuration. Sound: ALSA, both devices `radiofoundry` (or PulseAudio, and choose the devices in
-`pavucontrol`). CAT: enable it, "Hamlib NET rigctl", `127.0.0.1:4532`, PTT by CAT. *Not tried yet, see Status.*
+**QSSTV**: Options > Configuration. Sound: ALSA, both devices `radiofoundry -- RadioFoundry radio`. CAT: enable it, radio
+model `2 Hamlib,NET rigctl`, serial port `127.0.0.1:4532`, PTT by CAT. The radio's frequency then shows at the bottom.
 
 **Programs without Hamlib**: `rfsound config` creates and names the settings file. Set `vox = yes` there and restart
 with `systemctl --user restart rfsound`. Every sound played to RadioFoundry TX is then transmitted, so never make it
@@ -101,8 +103,8 @@ the default output.
 | Receive on an MD-9600 | APRS off the air for 7 minutes: 52 packets, an RTL-SDR with a better antenna had 57 |
 | Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
 | The package's service start at login | not yet |
-| QSSTV | not yet |
-| Radios on a serial cable | planned next |
+| QSSTV 9.5.8, both ways | Robot 36 and Martin 1 sent by an MD-9600 and received with an RTL-SDR; received from a simulated radio |
+| Radios on a serial cable | later |
 
 ## Development
 

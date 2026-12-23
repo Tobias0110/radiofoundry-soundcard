@@ -54,6 +54,11 @@ def transmit(audio, gain, hz, path):
         s.sendall(b"T 0\n")
         s.recv(64)
     cap.wait(secs + 5)
+    return demodulate(path)
+
+
+def demodulate(path):
+    """A capture of rtl_sdr as audio in Hz of deviation at 48 kHz, from carrier on to carrier off"""
     raw = np.fromfile(path, np.uint8)
     clipped = np.mean((raw == 0) | (raw == 255))
     iq = (raw.astype(np.float32) - 127.5) / 127.5

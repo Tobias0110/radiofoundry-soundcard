@@ -6,7 +6,7 @@ This page is about Linux and what both have in common. Windows: [windows.md](win
 
 | Name | What |
 |---|---|
-| `rfsound_tx` | null sink; applications play here, `parec` reads its monitor |
+| `rfsound_tx` | null sink, stereo; applications play here, `parec` reads its monitor |
 | `rfsound_feed` | null sink, internal; `pacat` plays received audio here |
 | `rfsound_rx` | remap source on the feed's monitor: some programs hide monitors, so it gets a name of its own |
 | ALSA `radiofoundry` | `packaging/60-rfsound.conf`, through the ALSA pulse plugin; what Direwolf uses |
@@ -39,6 +39,8 @@ radio's clock differs.
 | One 20 ms block dropped now and then | `F_SETPIPE_SZ` 4096 gives a pipe of **one page**; a partly read page can't be refilled, so writes are cut short | normal pipe, fill limited with `FIONREAD` |
 | Block dropped when another program opens the card | the pipe was still full from the start: 240 ms of delay and no room | drained before "ready"; while idle, silence is skipped if more than 3 frames wait |
 | VOX transmission loses its end | VOX queues 300 ms before keying; the unkey didn't wait for the queue | `Bridge.drain`: what was captured before the release is sent first |
+| QSSTV half as loud as other programs | it opens two channels and leaves the right one silent; the mix to mono takes the mean | `rfsound_tx` is stereo and `parec --channel-map=front-left` takes the left channel |
+| Direwolf stays keyed 10 s and more | tried first for the line above: `route` inside `plug` in the ALSA device. Waiting for the end of playback (drain) then hangs | keep `60-rfsound.conf` as simple as it is |
 | "already runs" for 10 s after a crash | the state file was believed by its age alone | the process is checked too |
 
 ## PTT

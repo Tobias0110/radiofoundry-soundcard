@@ -18,6 +18,21 @@ PipeWire alone missed three bugs ([audio.md](audio.md)). Containers don't cover 
 | 2026-12-23 | end to end, simulated radio: PipeWire on Ubuntu 24.04; PulseAudio on Debian 12 and 13, Ubuntu 22.04 and 24.04 | both directions without a break, Direwolf decodes itself, no block lost |
 | 2026-12-23 | MD-9600 V4A/V5 on a dummy load, RTL-SDR beside it, 2 m | 40 of 40 packets, a Direwolf beacon, 60 s of tone; levels in [radio.md](radio.md#transmit-level) |
 | 2026-12-23 | MD-9600 receiving APRS off the air, squelch 0, 7 minutes, against an RTL-SDR with a better antenna | 52 packets from the radio's sound card, 57 from the SDR, all 52 among them. Direwolf live on the card: 55 |
+| 2026-12-23 | QSSTV 9.5.8 (Ubuntu 24.04's) with Hamlib PTT, MD-9600 on a dummy load, RTL-SDR | Robot 36 and Martin 1 (119 s): complete pictures, no frame missing, deviation 850 Hz. The grey ramp is within 5 Hz of the ideal |
+| 2026-12-23 | the received Martin 1 from a simulated radio into QSSTV | complete, mode recognized. It leaned by 33 ppm, the RTL-SDR's clock error in the recording; with that taken out, 2 ppm |
+
+## QSSTV without a screen
+
+Run it in a container with Xvfb, xdotool and the host's PulseAudio socket (`--network host`, `PULSE_SERVER`): the desktop
+and the owner's settings stay out of it. Settings are in `~/.config/ON4QZ/qsstv_9.0.conf`: `[SOUND] alsaSelected=true`,
+`inputAudioDevice=radiofoundry -- RadioFoundry radio`, the same for `outputAudioDevice`; `[radio1] enableCAT=true`,
+`radioModel="    2 Hamlib,NET rigctl"`, `serialPort=127.0.0.1:4532`. A model name that doesn't match exactly ends QSSTV
+with "Hash collision!!! Fatal error!!".
+
+- The `sstv` decoder from GitHub (colaclanth) sets each line by its sync: **it hides a slant**. It also makes two false
+  steps in Robot 36's greys. Decode a computer-made picture (`pysstv`) before blaming the radio.
+- A recording made with an RTL-SDR has that receiver's clock error (31 ppm here), and the picture leans by it. Resample
+  the recording by the carrier's error first. QSSTV itself doesn't correct it unless Auto Slant is on.
 
 ## Comparing receive with an SDR
 

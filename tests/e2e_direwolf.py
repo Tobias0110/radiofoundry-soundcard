@@ -77,6 +77,18 @@ def main():
         check("transmit is continuous", s > 7.9 and step < 5, "%.2f s, largest phase step %.1f deg" % (s, step))
         check("the end isn't cut", tail > 60, "%.0f ms of silence before the unkey (the radio buffers 60)" % tail)
 
+        # 1. a program that plays on the left channel only is as loud as a mono one
+        n = len(radio.frames)
+        b.ptt("test", True)
+        left = array.array("h", [v for x in tone(48000, 1) for v in (x, 0)])
+        subprocess.run(["pacat", "--playback", "--device=" + TX_SINK, "--rate=48000", "--latency-msec=60", "--raw",
+                        "--format=s16le", "--channels=2"], input=left.tobytes())
+        b.ptt("test", False)
+        wait(lambda: not b.keyed)
+        time.sleep(0.1)
+        peak = max(array.array("h", b"".join(f[3] for f in radio.frames[n:] if f[1])))
+        check("left channel at full level", abs(peak / max(a) - 1) < 0.05, "%d, mono %d" % (peak, max(a)))
+
         # 2. Direwolf transmits
         with open(os.path.join(tmp, "asound.conf"), "w") as f:
             f.write("</usr/share/alsa/alsa.conf>\n" + open(os.path.join(ROOT, "packaging/60-rfsound.conf")).read())

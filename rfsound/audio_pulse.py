@@ -58,7 +58,7 @@ class PulseCard:
 
     def open(self):
         self._remove_leftovers()
-        self._load("module-null-sink", "sink_name=" + TX_SINK, "rate=48000", "channels=1",
+        self._load("module-null-sink", "sink_name=" + TX_SINK, "rate=48000", "channels=2",
                    "sink_properties='device.description=\"RadioFoundry TX (to radio)\"'")
         self._load("module-null-sink", "sink_name=" + FEED_SINK, "rate=48000", "channels=1",
                    "sink_properties='device.description=\"RadioFoundry internal\"'")
@@ -67,9 +67,10 @@ class PulseCard:
         for args in (("set-sink-volume", TX_SINK), ("set-sink-volume", FEED_SINK), ("set-source-volume", RX_SOURCE)):
             _pactl(*args, "100%")
         fmt = ["--raw", "--format=s16le", "--rate=%d" % RATE, "--channels=1"]
+        # The left channel only: QSSTV leaves the right one silent, and the mean of both would be half as loud
         self._rec = subprocess.Popen(
             ["parec", "--device=" + TX_SINK + ".monitor", "--latency-msec=20", "--client-name=rfsound",
-             "--stream-name=to radio", *fmt], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
+             "--stream-name=to radio", "--channel-map=front-left", *fmt], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
             start_new_session=True)
         self._play = subprocess.Popen(
             ["pacat", "--playback", "--device=" + FEED_SINK, "--latency-msec=60", "--client-name=rfsound",

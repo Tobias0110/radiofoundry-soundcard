@@ -20,7 +20,7 @@ import wave
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 from fakes import FakeRadio, phase_steps, play_from_radio, tone, wait  # noqa: E402
-from rfsound import audio_winmm, config, usrp, windows  # noqa: E402
+from rfsound import audio_winmm, cli, config, usrp, windows  # noqa: E402
 from rfsound.bridge import Bridge  # noqa: E402
 from rfsound.rigserver import RigServer  # noqa: E402
 
@@ -136,6 +136,7 @@ def main(dwdir, vox=False):
     tmp = tempfile.mkdtemp(prefix="rfsound-e2e-")
     log = os.path.join(tmp, "direwolf.log")
     cfg = config.load(os.devnull)
+    os.environ["LOCALAPPDATA"] = tmp            # for the state file
     cfg["ptt"]["vox"] = "yes"                   # off by itself with one cable
     radio = FakeRadio()
     card = audio_winmm.CableCard()
@@ -143,7 +144,7 @@ def main(dwdir, vox=False):
         type(card).shared = property(lambda self: False, lambda self, v: None)
     watch = Watch(card)
     b = Bridge(cfg, card, lambda: ("127.0.0.1", "127.0.0.1"), radio.port, 0, radio.http_port,
-               os.path.join(tmp, "status.json"))
+               config.state_path())
     rig = RigServer(b, "127.0.0.1", 0)
     rig.start()
     b.start()
@@ -202,6 +203,12 @@ def main(dwdir, vox=False):
         tail = next((i for i, v in enumerate(reversed(a)) if abs(v) > 500), len(a)) / 8
         check("transmit is continuous", s > 7.9 and step < 5, "%.2f s, step %.1f deg, peak %d" % (s, step, max(a, default=0)))
         check("the end isn't cut", tail > 60, "%.0f ms of silence before the unkey" % tail)
+
+        n = len(radio.frames)
+        cfg["ptt"]["rigctl_port"] = str(rig.server_address[1])
+        r = cli.cmd_tone(cfg, 1000, 1)
+        wait(lambda: not b.keyed)
+        check("rfsound tone", r == 0 and max(array.array("h", b"".join(f[3] for f in radio.frames[n:]))) > 10000)
 
         # a packet through Hamlib PTT, then back to Direwolf
         txt, wav = os.path.join(tmp, "p.txt"), os.path.join(tmp, "p.wav")
