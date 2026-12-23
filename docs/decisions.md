@@ -30,12 +30,13 @@ radio's KISS over TCP (port 8001) needs no sound card.
 
 ## Open work, in the order the owner wants
 
-1. Windows with a real radio, and with two cables (VB-CABLE and HiFi-CABLE): the owner does it with
-   [windows-test.md](windows-test.md). Everything else on it is tested, see [windows.md](windows.md)
-2. Radios on a serial cable: **put off by the owner**, they are rare. Would need ADPCM, PPP, a custom firmware build, and
+1. Radios on a serial cable: **put off by the owner**, they are rare. Would need ADPCM, PPP, a custom firmware build, and
    no requests while transmitting. Look at RadioFoundry #1456 first; a DM-32UV is there for tests
 
-Could be improved: a higher priority for rfsound on a busy computer ([audio.md](audio.md#a-busy-computer)).
+Done: Windows 10 with an MD-9600 and two cables ([windows.md](windows.md)). Windows 11 waits for a report.
+
+Could be improved: a warning when the two ends of HiFi-CABLE have different sample rates ([windows.md](windows.md#cables));
+a higher priority for rfsound on a busy computer ([audio.md](audio.md#a-busy-computer)).
 
 Not checked: the user service after installing the package; the transmit level of other radios and boards.
 Could be reported to RadioFoundry (we haven't): **the clicks at the start of a USRP transmission**

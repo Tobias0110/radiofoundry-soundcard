@@ -46,9 +46,14 @@ If the sound card stays "not available", allow desktop apps to use the microphon
 
 Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
 
-**Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable: install
-[HiFi-CABLE](https://vb-audio.com/Cable/) too, restart, set `vox = yes` in the settings file (`rfsound config` names
-it), and use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"` without a `PTT` line.
+**Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable:
+
+1. Install [HiFi-CABLE](https://vb-audio.com/Cable/) too, and restart.
+2. **Set HiFi-CABLE to 48000 Hz, at both ends.** It needs the same rate at both, but Windows may set them differently
+   (48000 and 44100 Hz in our test): the received sound is then full of clicks, and nothing is decoded. Press Windows+R, type `mmsys.cpl`, Enter. On the **Playback** tab double-click *Hi-Fi Cable Input*, on the
+   **Recording** tab *Hi-Fi Cable Output*; in each choose **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
+3. Set `vox = yes` in the settings file (`rfsound config` names it). Then Stop and Start in the Start menu.
+4. In Direwolf's file use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"`, without a `PTT` line.
 
 ## Set up your program
 
@@ -237,6 +242,17 @@ the MD-9600 came through the RT3S into QSSTV complete, with a speck in one line.
 
 **Safety**: with rfsound killed while transmitting, the MD-9600 stopped within 0.8 s.
 
+### On Windows with a real radio
+
+Windows 10 (22H2), an MD-9600 and Direwolf 1.8.1, tried by hand:
+
+| Test | Result |
+|---|---|
+| Radio found over USB, channel shown, test tone | works |
+| Receiving APRS off the air, VB-CABLE alone | works |
+| Receiving APRS off the air, HiFi-CABLE as second cable | clicks and no packets with its output at the default 44100 Hz and its input at 48000 Hz; works with both at 48000 Hz |
+| Sending an APRS beacon by VOX, two cables | works, decoded by a distant receiver |
+
 ### With a simulated radio
 
 | System | What |
@@ -246,7 +262,7 @@ the MD-9600 came through the RT3S into QSSTV complete, with a speck in one line.
 
 ### Not tested yet
 
-- Windows with a real radio, and with two virtual cables
+- Windows 11 with a real radio; radios other than the MD-9600 on Windows; QSSTV and Hamlib PTT on Windows with a real radio
 - the automatic start at login after installing the Linux package
 - RadioFoundry radios other than these three; fldigi, WSJT-X, JS8Call
 

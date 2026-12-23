@@ -1,7 +1,7 @@
 # Testing on a Windows PC with a real radio
 
-About 30 minutes. What is known already: sound, PTT and the installer work on a Windows test machine with a simulated
-radio. What this test finds out: whether Windows sees a **real radio**, and whether **two cables** work.
+About 30 minutes. All steps worked with Windows 10 (22H2), an MD-9600 and Direwolf 1.8.1. **Reports about Windows 11 and
+other radios are welcome.**
 
 You need Windows 10 or 11 (64 bit), an MD-9600, MD-UV380, MD-UV390, RT3S or DM-1701 with RadioFoundry, its USB cable, and
 a **dummy load**; for step 6 an antenna. Only steps 5 and 7 transmit.
@@ -77,27 +77,34 @@ must stop by itself.
    If Status shows other names, use their beginning.
 3. Set the radio to 144.800 MHz FM, squelch 0, and *APRS > Mute APRS audio* off. Connect an antenna for this step: with
    this file and VOX off, Direwolf can't key the radio.
-4. In a command prompt in that folder: `direwolf -c rf.conf`. Stations should appear.
+4. In a command prompt in that folder: `direwolf -c rf.conf` (in PowerShell `.\direwolf -c rf.conf`). Stations should
+   appear. "Audio input level is too high" is harmless; `rx_gain_db = -6` in the settings file makes it quieter.
 
 ## 7. Direwolf with two cables: transmit by VOX
 
 Direwolf for Windows can't use Hamlib, so it needs VOX, and VOX needs a second cable.
 
 1. Download and install **HiFi-CABLE & ASIO Bridge** from <https://vb-audio.com/Cable/>, restart, and check the default
-   output again (step 1.4). *This is the part nobody has tested.*
-2. `"%LOCALAPPDATA%\Programs\rfsound\rfsound.exe" config` names the settings file. Open it with Notepad, remove the `#`
+   output again (step 1.4).
+2. **Set HiFi-CABLE to 48000 Hz at both ends.** Unlike VB-CABLE it needs the same sample rate on its input and its
+   output. In our test the input was at 48000 Hz but the output at 44100 Hz by default: the received sound was full of
+   clicks and Direwolf decoded nothing.
+   1. Press Windows+R, type `mmsys.cpl`, Enter: the old Sound window opens.
+   2. **Playback** tab: double-click **Hi-Fi Cable Input** > **Advanced** > Default Format: **2 channel, 24 bit, 48000 Hz**, OK.
+   3. **Recording** tab: the same with **Hi-Fi Cable Output**.
+3. `"%LOCALAPPDATA%\Programs\rfsound\rfsound.exe" config` names the settings file. Open it with Notepad, remove the `#`
    before `vox` and write `vox = yes`. Save.
-3. Start menu: Stop, then Start. Status now shows **Hi-Fi Cable Output** as the device to record from, and "and VOX".
-4. **Connect the dummy load again**, and go back to the channel of step 3. Change `rf.conf`:
+4. Start menu: Stop, then Start. Status now shows **Hi-Fi Cable Output** as the device to record from, and "and VOX".
+5. **Connect the dummy load again**, and go back to the channel of step 3. Change `rf.conf`:
 
    ```
    ADEVICE "Hi-Fi Cable Output" "CABLE Input"
    ```
 
    and add a beacon: `PBEACON delay=0:10 every=1 symbol="car" lat=48^00.00N long=16^00.00E comment="test"`
-5. `direwolf -c rf.conf`. After 10 seconds the radio should transmit for about a second, and stop. Any other receiver with
+6. `direwolf -c rf.conf`. After 10 seconds the radio should transmit for about two seconds, and stop. Any other receiver with
    Direwolf should decode it.
-6. Stop Direwolf with Ctrl-C.
+7. Stop Direwolf with Ctrl-C.
 
 ## What to report
 
@@ -110,6 +117,12 @@ Direwolf for Windows can't use Hamlib, so it needs VOX, and VOX needs a second c
 | The log | `%LOCALAPPDATA%\rfsound\rfsound.log` |
 
 Status and log contain your radio's address, which is your DMR ID.
+
+### If you hear clicks, or Direwolf decodes nothing
+
+1. With HiFi-CABLE: check the sample rate at both ends, step 7.2. Then Stop and Start, and start Direwolf again.
+2. Status: if "lost" or "underruns" keep growing, the trouble is between radio and PC, or the PC is busy. If they
+   don't, it is behind rfsound: the cable or the program.
 
 ### If the radio isn't found
 

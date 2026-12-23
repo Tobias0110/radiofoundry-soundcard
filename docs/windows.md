@@ -2,13 +2,19 @@
 
 `audio_winmm.py` (sound), `windows.py` (network adapter, processes, timer), `packaging/rfsound.iss` and
 `build-windows.ps1` (installer). CI tests all of it on a Windows runner with the real VB-CABLE and the official
-Direwolf. **Not tested: a real radio on Windows, and two cables.**
+Direwolf. The owner tried it by hand on 2026-12-23 with Windows 10 (22H2, build 19045), an MD-9600 and two cables:
+everything in [windows-test.md](windows-test.md) works. **Not tested: Windows 11 and other radios.**
 
 ## Cables
 
 - VB-CABLE is **one** cable. Its driver can't be installed twice (second device: status Error). HiFi-CABLE is a second,
   also donationware; CABLE-A to D come with a donation. HiFi-CABLE's driver installs, but no sound device had appeared
   on the CI runner without a restart.
+- **HiFi-CABLE needs the same sample rate on its input and its output**, [says VB-Audio](https://vb-audio.com/Cable/);
+  VB-CABLE needs no configuration. After installing it on the owner's PC the input stood at 48000 Hz and
+  the output at 44100 Hz: lots of clicks, no APRS packet decoded. With the output at 48000 Hz too it was clean. The log
+  had no error, and rfsound doesn't check it. 44100 Hz at both ends wasn't tried. rfsound opens the cable with 8000 Hz and
+  Windows converts.
 - One cable for both directions (`CableCard.shared`) works because the radio is half duplex and PTT comes from Hamlib.
   What we capture while receiving is our own output: the queue is replaced by silence at the start of a transmission,
   and **VOX stays off**: it would transmit what we receive.
@@ -30,6 +36,7 @@ It buffers its output when that goes to a file: a test must read the KISS port i
 | `waveInOpen` fails with error 1 | the privacy setting *Let desktop apps access your microphone*; on a runner `ConsentStore\microphone\NonPackaged` = Allow |
 | Gaps of audio | Windows is less punctual: blocks came 1 to 59 ms apart instead of 20. Now 6 captured frames of cushion, 5 of play queue at the start, high priority, `timeBeginPeriod(1)` |
 | The end of a transmission cut | "played" is told long before the sound has passed the cable: `CableCard.delay` 0.15 s is added to `tail_ms` |
+| Clicks in received audio, "lost" and "underruns" stay near 0 | HiFi-CABLE's sample rate, see [Cables](#cables) |
 | Time in steps of 16 ms | `time.monotonic()` before Python 3.13. Use `time.perf_counter()` everywhere |
 | Two programs on one TCP port | `SO_REUSEADDR` allows that on Windows: off there |
 | `os.kill(pid, 0)` ends the process | on Windows it isn't a question: `windows.running()` |
@@ -40,7 +47,8 @@ It buffers its output when that goes to a file: a test must read the KISS port i
 
 `GetAdaptersAddresses` gives each adapter's GUID and address; the registry (`Control\Network\{class}\{GUID}\Connection`,
 `PnPInstanceId`) tells whether it is USB 1FC9:0096. As on Linux, only that adapter's address is used. RadioFoundry
-binds Windows' own NCM driver on Windows 10 and 11. Written from the documentation, not yet seen with a radio.
+binds Windows' own NCM driver on Windows 10 and 11. Seen working with an MD-9600 on Windows 10, without installing a
+driver.
 
 ## Measured in CI
 

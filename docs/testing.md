@@ -17,7 +17,7 @@ What needs no radio runs on virtual systems, so that nothing is installed on the
 |---|---|---|---|
 | Desktop with PipeWire | `python3 tests/e2e_direwolf.py` | PipeWire's PulseAudio server | PulseAudio itself |
 | Clean Debian 12, 13, Ubuntu 22.04, 24.04 | `tests/containers.sh`: docker, all at once | installing and removing the .deb, its dependencies, **PulseAudio**, old Python and Direwolf versions | the user service, a desktop |
-| Windows | GitHub's `windows-latest` virtual machine, at each push: `.github/workflows/ci.yml` | Windows' sound with the real VB-CABLE, the official Direwolf, building, installing, running and removing the setup | a real radio, two cables, restarts |
+| Windows | GitHub's `windows-latest` virtual machine, at each push: `.github/workflows/ci.yml` | Windows' sound with the real VB-CABLE, the official Direwolf, building, installing, running and removing the setup | a real radio, two cables, restarts: by hand with [windows-test.md](windows-test.md) |
 | QSSTV | `tests/qsstv/run.sh`: docker, a virtual screen, clicks with xdotool | a program with a window; the desktop and the owner's settings stay out of it | |
 
 How it fits together:
@@ -43,6 +43,7 @@ How it fits together:
 |---|---|---|
 | 2026-12-23 | end to end, simulated radio: PipeWire on Ubuntu 24.04; PulseAudio on Debian 12 and 13, Ubuntu 22.04 and 24.04 | both directions without a break, Direwolf decodes itself, no block lost |
 | 2026-12-23 | MD-9600 V4A/V5 on a dummy load, RTL-SDR beside it, 2 m | 40 of 40 packets, a Direwolf beacon, 60 s of tone; levels in [radio.md](radio.md#transmit-level) |
+| 2026-12-23 | Windows 10, MD-9600, by hand: tone, APRS receive with one and with two cables, APRS beacon by VOX | all work, after HiFi-CABLE's output was set to 48000 Hz like its input. Two beacons, each 1.7 s on the air; a distant web receiver decoded the beacon. In one status 4 of about 540 frames lost, 0 underruns; in another 0 of 313 |
 | 2026-12-23 | MD-9600 receiving APRS off the air, squelch 0, 7 minutes, against an RTL-SDR with a better antenna | 52 packets from the radio's sound card, 57 from the SDR, all 52 among them. Direwolf live on the card: 55 |
 | 2026-12-23 | QSSTV 9.5.8 (Ubuntu 24.04's) with Hamlib PTT, MD-9600 on a dummy load, RTL-SDR | Robot 36 and Martin 1 (119 s): complete pictures, no frame missing, deviation 850 Hz. The grey ramp is within 5 Hz of the ideal |
 | 2026-12-23 | the received Martin 1 from a simulated radio into QSSTV | complete, mode recognized. It leaned by 33 ppm, the RTL-SDR's clock error in the recording; with that taken out, 2 ppm |
