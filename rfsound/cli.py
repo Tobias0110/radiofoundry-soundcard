@@ -80,6 +80,8 @@ def cmd_status(cfg, as_json=False):
     else:
         print("Radio       not found: connect it by USB and choose Tools > USB network")
     print("State       %s" % ("transmitting" if s["transmitting"] else "receiving" if s["receiving"] else "idle"))
+    if s.get("radio_muted"):
+        print("Warning     the radio receives but sends silence: turn off APRS > Mute APRS audio on it")
     print("PTT         Hamlib NET rigctl %s:%s%s" % (cfg.get("ptt", "rigctl_host"), cfg.get("ptt", "rigctl_port"),
                                                     ", and VOX" if s["vox"] else ""))
     print("Received    %d frames, %d lost, %d underruns" % (s["frames_in"], s["rx_lost"], s["rx_underruns"]))

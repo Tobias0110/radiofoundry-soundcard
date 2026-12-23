@@ -69,6 +69,7 @@ class Bridge:
         self.txq = collections.deque()
         self.vox_t = -1e9
         self.last_rx = 0.0
+        self.silent_frames = 0
         self.frames_in = self.frames_out = self.tx_empty = self.card_drops = 0
         self.warned = set()
         self.threads = []
@@ -334,8 +335,19 @@ class Bridge:
                 continue
             self.frames_in += 1
             self.last_rx = time.monotonic()
+            if keyup:
+                self._check_silence(any(body))
             if not self.keyed:
                 self.rx.push(seq, keyup, body)
+
+    def _check_silence(self, sound):
+        """An open squelch without any sound: the radio mutes itself"""
+        self.silent_frames = 0 if sound else self.silent_frames + 1
+        if sound:
+            self.warned.discard("silent")
+        elif self.silent_frames >= 10:
+            self._warn_once("silent", "the radio receives but sends silence. On the APRS frequency: turn off "
+                            "APRS > Mute APRS audio on the radio")
 
     def refresh(self, max_age=2.0):
         """The radio's /status, read again if older than max_age and the audio link is idle"""
@@ -371,7 +383,7 @@ class Bridge:
             "sound_card": self.card_ok, "radio_address": self.link[0] if self.link else None,
             "radio": {k: self.radio.get(k) for k in ("radio", "version", "channel", "rx_hz", "mode", "bw", "power")}
             if self.radio else None,
-            "transmitting": self.keyed, "receiving": self.squelch_open, "vox": self.vox,
+            "radio_muted": "silent" in self.warned, "transmitting": self.keyed, "receiving": self.squelch_open, "vox": self.vox,
             "frames_in": self.frames_in, "frames_out": self.frames_out, "rx_lost": self.rx.lost,
             "rx_underruns": self.rx.underruns, "rx_slips": self.rx.slips, "rx_overflows": self.rx.overflows,
             "tx_empty": self.tx_empty, "card_drops": self.card_drops,

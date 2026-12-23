@@ -45,6 +45,9 @@ MODEM 1200
 PTT RIG 2 127.0.0.1:4532
 ```
 
+For packet set the radio's **squelch to 0**: it opens too late and cuts packets. On the APRS frequency also turn off
+**APRS > Mute APRS audio** on the radio, or it sends silence.
+
 **QSSTV**: Options > Configuration. Sound: ALSA, both devices `radiofoundry` (or PulseAudio, and choose the devices in
 `pavucontrol`). CAT: enable it, "Hamlib NET rigctl", `127.0.0.1:4532`, PTT by CAT. *Not tried yet, see Status.*
 
@@ -77,7 +80,7 @@ the default output.
 |---|---|
 | Transmit on an MD-9600 (V4A/V5), measured with an RTL-SDR | 40 of 40 packets at 1200 baud and a Direwolf beacon decoded. Linear up to full scale: 1 kHz gives 2.1 kHz deviation, signal to noise and distortion 28 dB. A 60 s tone keeps its timing within 0.004 ms (SSTV) |
 | rfsound killed while transmitting | the MD-9600 stopped within 0.8 s |
-| Receive on an MD-9600 | not yet with a signal |
+| Receive on an MD-9600 | APRS off the air for 7 minutes: 52 packets, an RTL-SDR with a better antenna had 57 |
 | Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
 | The package's service start at login | not yet |
 | QSSTV | not yet |

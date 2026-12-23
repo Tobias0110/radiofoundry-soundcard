@@ -231,3 +231,13 @@ def test_transmit_level_follows_the_board():
     assert radio.full_scale("MD-9600", "V4A/V5") == 2080
     assert radio.full_scale("MD-9600", "V1-V3") == radio.full_scale("MD-9600", None) == 26000
     assert radio.full_scale("something new", None) == radio.DEFAULT_PEAK
+
+
+def test_a_muted_radio_is_noticed(make, caplog):
+    r = make()
+    for i in range(12):
+        r.radio.send(True)
+    assert wait(lambda: r.b.state()["radio_muted"])
+    assert "Mute APRS audio" in caplog.text
+    r.radio.send(True, frame(5))
+    assert wait(lambda: not r.b.state()["radio_muted"])

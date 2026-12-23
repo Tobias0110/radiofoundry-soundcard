@@ -16,6 +16,15 @@ PipeWire alone missed three bugs ([audio.md](audio.md)). Containers don't cover 
 |---|---|---|
 | 2026-12-23 | end to end, simulated radio: PipeWire on Ubuntu 24.04; PulseAudio on Debian 12 and 13, Ubuntu 22.04 and 24.04 | both directions without a break, Direwolf decodes itself, no block lost |
 | 2026-12-23 | MD-9600 V4A/V5 on a dummy load, RTL-SDR beside it, 2 m | 40 of 40 packets, a Direwolf beacon, 60 s of tone; levels in [radio.md](radio.md#transmit-level) |
+| 2026-12-23 | MD-9600 receiving APRS off the air, squelch 0, 7 minutes, against an RTL-SDR with a better antenna | 52 packets from the radio's sound card, 57 from the SDR, all 52 among them. Direwolf live on the card: 55 |
+
+## Comparing receive with an SDR
+
+Record both at once: `parec --device=rfsound_rx --raw --format=s16le --rate=8000 --channels=1` and `rtl_fm -M fm -f 144800000
+-s 24000 -g 40 -p <ppm>`. Then `atest -P A+` on both and compare the packets' text. This separates "nothing was sent" and
+"too weak" from "we lost it". Recordings and logs hold callsigns and positions: keep them out of the repository. To see
+whether silence comes from the radio or from us, log the frames in `RxBuffer.push`. Direwolf without a `PTT` line and
+without beacons can't transmit.
 
 ## RTL-SDR beside a transmitter
 

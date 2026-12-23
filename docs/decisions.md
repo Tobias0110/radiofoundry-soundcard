@@ -28,10 +28,11 @@ radio's KISS over TCP (port 8001) needs no sound card.
 
 ## Open work, in the order the owner wants
 
-1. Receive on a real radio, QSSTV
+1. QSSTV with a real picture
 2. Windows with VB-CABLE. Linux only today: finding the USB adapter (`radio.find_usb`), `fcntl` and `termios` in
    `audio_pulse.py`, the choice in `default_card()`
 3. Radios on a serial cable: ADPCM, PPP, no requests while transmitting
 
 Not checked: the user service after installing the package; the transmit level of other radios and boards.
-Could be reported to RadioFoundry (nobody has yet): `/status` and rigctld on P25 channels, the MD-9600 V4A/V5 level.
+Could be reported to RadioFoundry (nobody has yet): `/status` and rigctld on P25 channels, the MD-9600 V4A/V5
+level, *Mute APRS audio* silencing USRP.

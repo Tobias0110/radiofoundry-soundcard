@@ -50,6 +50,26 @@ checked on a radio: a TYT MD-9600, board revision V4A/V5, firmware 7cdaf075. The
   (**measured**, works in the VFO). Back to a channel: `tools/rfoundry_ws.py --radio <radio> --seconds 1.5
   "select?zone=Z&pos=P"`, with the numbers from `/status`.
 
+## Receiving
+
+**Measured** on the MD-9600 V4A/V5, 2 m, FM 25 kHz.
+
+- **On the APRS frequency the radio may send silence**: frames with keyup 1 and only zeros. The setting *Mute APRS audio*
+  (APRS page) closes the audio path in FM, and the USB audio behind it on this board; the radio's own decoder goes on.
+  Cause read in `radio_sm.c` `outputs()` and `c6000_md9600.c` `stream_block()` (`fm_wanted`). Turn the setting off, or
+  Monitor on. The bridge warns after 10 silent frames, and `rfsound status` shows it.
+- **The squelch cuts packets.** At level 1 with weak signals it opened for 0.3 s of a longer packet: nothing decoded,
+  while an SDR heard them. With an open squelch (level 0) audio flows all the time and Direwolf finds the packets
+  itself. Use 0 for data. With it, `\get_dcd` is always 1, so a program must not wait for a free channel by it.
+- `rfoundry_debug.py radio squelch N` takes **steps**, not a level: `radio squelch -- -1` is one down. `radio monitor
+  on|off` holds the squelch but doesn't make USRP frames flow by itself: they follow the receive state.
+- Level: open squelch noise about 7300 rms, peaks 28600, no clipping. Direwolf shows about 110 and prefers 50:
+  `rx_gain_db = -6`. It decodes either way.
+- Audio falls 7 dB from 1 to 2.2 kHz (noise measured): a de-emphasized voice response.
+- 6 of 21166 frames were lost in 7 minutes, at least one of them while the radio's status was read.
+- The radio may send its own APRS beacons on that channel, whatever rfsound does. Look at `/api/view?section=aprs`
+  (it holds the owner's callsign and position: private) before blaming the bridge for a transmission.
+
 ## Rig control
 
 - **The radio's own rigctld (port 4532) transmits the microphone** when it keys. Audio from the computer is transmitted
