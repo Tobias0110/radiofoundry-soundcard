@@ -11,10 +11,10 @@ everything in [windows-test.md](windows-test.md) works. **Not tested: Windows 11
   also donationware; CABLE-A to D come with a donation. HiFi-CABLE's driver installs, but no sound device had appeared
   on the CI runner without a restart.
 - **HiFi-CABLE needs the same sample rate on its input and its output**, [says VB-Audio](https://vb-audio.com/Cable/);
-  VB-CABLE needs no configuration. After installing it on the owner's PC the input stood at 48000 Hz and
-  the output at 44100 Hz: lots of clicks, no APRS packet decoded. With the output at 48000 Hz too it was clean. The log
-  had no error, and rfsound doesn't check it. 44100 Hz at both ends wasn't tried. rfsound opens the cable with 8000 Hz and
-  Windows converts.
+  VB-CABLE needs no configuration. After installing it on the owner's PC the input stood at 48000 Hz and the output at
+  44100 Hz: lots of clicks, no APRS packet decoded. With the output at 48000 Hz too it was clean. **44100 Hz at both
+  ends clicked a lot too**, so the same rate alone isn't enough; why is not known. The log had no error, and rfsound
+  doesn't check the rates. It opens the cable with 8000 Hz and Windows converts.
 - One cable for both directions (`CableCard.shared`) works because the radio is half duplex and PTT comes from Hamlib.
   What we capture while receiving is our own output: the queue is replaced by silence at the start of a transmission,
   and **VOX stays off**: it would transmit what we receive.

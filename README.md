@@ -49,9 +49,11 @@ Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
 **Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable:
 
 1. Install [HiFi-CABLE](https://vb-audio.com/Cable/) too, and restart.
-2. **Set HiFi-CABLE to 48000 Hz, at both ends.** It needs the same rate at both, but Windows may set them differently
-   (48000 and 44100 Hz in our test): the received sound is then full of clicks, and nothing is decoded. Press Windows+R, type `mmsys.cpl`, Enter. On the **Playback** tab double-click *Hi-Fi Cable Input*, on the
-   **Recording** tab *Hi-Fi Cable Output*; in each choose **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
+2. **Set HiFi-CABLE to 48000 Hz, at both ends.** In our test one end was at 44100 Hz after installing: the received
+   sound was full of clicks, and nothing was decoded. 44100 Hz at both ends clicks too.
+   - Press Windows+R, type `mmsys.cpl`, Enter.
+   - **Playback** tab: double-click *Hi-Fi Cable Input*, **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
+   - **Recording** tab: the same with *Hi-Fi Cable Output*.
 3. Set `vox = yes` in the settings file (`rfsound config` names it). Then Stop and Start in the Start menu.
 4. In Direwolf's file use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"`, without a `PTT` line.
 
@@ -250,7 +252,7 @@ Windows 10 (22H2), an MD-9600 and Direwolf 1.8.1, tried by hand:
 |---|---|
 | Radio found over USB, channel shown, test tone | works |
 | Receiving APRS off the air, VB-CABLE alone | works |
-| Receiving APRS off the air, HiFi-CABLE as second cable | clicks and no packets with its output at the default 44100 Hz and its input at 48000 Hz; works with both at 48000 Hz |
+| Receiving APRS off the air, HiFi-CABLE as second cable | works with both ends at 48000 Hz; clicks with one end (the default) or both at 44100 Hz |
 | Sending an APRS beacon by VOX, two cables | works, decoded by a distant receiver |
 
 ### With a simulated radio

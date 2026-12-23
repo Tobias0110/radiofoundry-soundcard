@@ -86,9 +86,9 @@ Direwolf for Windows can't use Hamlib, so it needs VOX, and VOX needs a second c
 
 1. Download and install **HiFi-CABLE & ASIO Bridge** from <https://vb-audio.com/Cable/>, restart, and check the default
    output again (step 1.4).
-2. **Set HiFi-CABLE to 48000 Hz at both ends.** Unlike VB-CABLE it needs the same sample rate on its input and its
-   output. In our test the input was at 48000 Hz but the output at 44100 Hz by default: the received sound was full of
-   clicks and Direwolf decoded nothing.
+2. **Set HiFi-CABLE to 48000 Hz at both ends.** In our test the input was at 48000 Hz but the output at
+   44100 Hz by default: the received sound was full of clicks and Direwolf decoded nothing. 44100 Hz at both ends was
+   no better.
    1. Press Windows+R, type `mmsys.cpl`, Enter: the old Sound window opens.
    2. **Playback** tab: double-click **Hi-Fi Cable Input** > **Advanced** > Default Format: **2 channel, 24 bit, 48000 Hz**, OK.
    3. **Recording** tab: the same with **Hi-Fi Cable Output**.
@@ -120,7 +120,7 @@ Status and log contain your radio's address, which is your DMR ID.
 
 ### If you hear clicks, or Direwolf decodes nothing
 
-1. With HiFi-CABLE: check the sample rate at both ends, step 7.2. Then Stop and Start, and start Direwolf again.
+1. With HiFi-CABLE: both ends must be at 48000 Hz, step 7.2. Then Stop and Start, and start Direwolf again.
 2. Status: if "lost" or "underruns" keep growing, the trouble is between radio and PC, or the PC is busy. If they
    don't, it is behind rfsound: the cable or the program.
 
