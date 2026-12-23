@@ -193,7 +193,7 @@ class CableCard:
         self.shared = False                 # one cable for both directions
         self.names = {}                     # what applications choose
         self._in = self._out = None
-        self._closing = False
+        self._closing = self._warned = False
         self._in_lock, self._out_lock = threading.Lock(), threading.Lock()
         self._pending = b""
 
@@ -202,7 +202,8 @@ class CableCard:
         (tx_play, tx_rec), (rx_play, rx_rec) = choose(outs, ins, *self.want)
         self.shared = tx_play == rx_play
         self.names = {"output": outs[tx_play], "input": ins[rx_rec]}
-        if _default_output() == tx_play:
+        if _default_output() == tx_play and not self._warned:
+            self._warned = True
             log.warning("%s is Windows' default output: system sounds go to the radio too. Choose your speakers as "
                         "the default in Windows' sound settings", outs[tx_play])
         self._closing = False

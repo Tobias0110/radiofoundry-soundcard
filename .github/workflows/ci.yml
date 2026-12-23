@@ -36,6 +36,14 @@ jobs:
       - run: python -m pytest
       - name: VB-CABLE
         uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a
+      - name: Allow recording
+        run: |
+          foreach ($r in "HKLM", "HKCU") { foreach ($k in "microphone", "microphone\NonPackaged") {
+            $p = "${r}:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"
+            "$p = $((Get-ItemProperty $p -ErrorAction SilentlyContinue).Value)"
+            New-Item $p -Force | Out-Null
+            Set-ItemProperty $p Value Allow
+          } }
       - name: Direwolf
         env:
           GH_TOKEN: ${{ github.token }}
