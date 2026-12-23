@@ -62,6 +62,7 @@ class Bridge:
         self.owners = set()
         self.keyed = False
         self.key_t = self.release_t = 0.0
+        self.drain = 0
         self.locked_out = False                 # after the time-out, until every PTT is released
         self.key_checked = True
         self.seq = 0
@@ -113,6 +114,7 @@ class Bridge:
                     self.locked_out = False
                     if self.keyed and not self.release_t:
                         self.release_t = time.monotonic()
+                        self.drain = len(self.txq)      # captured before the release: still to be sent
                 return True
             if self.link is None or self.locked_out or not self.card_ok:
                 return False
@@ -223,9 +225,10 @@ class Bridge:
                 self.owners.clear()
                 self._unkey()
                 return
-            if self.release_t and now - self.release_t >= self.tail:
+            if self.release_t and now - self.release_t >= self.tail and self.drain <= 0:
                 self._unkey()
                 return
+            self.drain -= 1
             if self.txq:
                 self._send(True, scale(self.txq.popleft(), self.tx_gain))
             else:
@@ -289,15 +292,12 @@ class Bridge:
         t.start()
         s = self.refresh(0) or {}
         name = s.get("radio", "radio")
-        peak = radio.NOMINAL_PEAK.get(name, radio.DEFAULT_PEAK)
+        peak = radio.full_scale(name, radio.view(link[0], "board", self.http_port).get("board.rev"))
         self.tx_gain = peak / 32767 * 10 ** (self.cfg.getfloat("audio", "tx_gain_db") / 20)
         log.info("connected to %s at %s", name, link[0])
         if s and "usrp.keyed" not in radio.view(link[0], "usrp", self.http_port):
             log.warning("this radio's firmware has no audio linking: build it in with the web installer's Custom "
                         "option \"Audio linking (USRP over UDP, port 34001)\"")
-        if s.get("mode", "fm") != "fm":
-            log.warning("the channel is %s: digital voice destroys data and SSTV signals, choose an FM channel",
-                        s["mode"].upper())
         return True
 
     def _disconnect(self):
@@ -347,6 +347,9 @@ class Bridge:
             return self.radio
         s = radio.status(link[0], self.http_port)
         if s is not None:
+            if s["mode"] != "fm" and s["mode"] != self.radio.get("mode"):
+                log.warning("the channel is %s: digital voice destroys data and SSTV signals, choose an FM channel",
+                            s["mode"].upper())
             self.radio, self.radio_t = s, time.monotonic()
         return s
 

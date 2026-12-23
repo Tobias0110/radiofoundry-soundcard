@@ -17,6 +17,7 @@ class FakeRadio:
         self.frames = []
         self.peer = None
         self.state = "idle"
+        self.mode = "fm"
         self.seq = 0
         outer = self
 
@@ -24,7 +25,7 @@ class FakeRadio:
             def do_GET(self):
                 body = json.dumps({"radio": "MD-9600", "state": outer.state, "rx_hz": 144637500, "tx_hz": 144637500,
                                    "channel": "Test", "mode": "fm", "bw": "25", "rssi_dbm": -83}
-                                  if self.path == "/status" else {"usrp.keyed": 0}).encode()
+                                  if self.path == "/status" else {"mode": outer.mode, "usrp.keyed": 0, "board.rev": "V1-V3"}).encode()
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(body)

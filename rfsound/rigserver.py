@@ -128,6 +128,8 @@ class Session:
             if not args or args[0] not in ("FM", "FMN", "PKTFM") or \
                     not all(re.fullmatch(r"-?\d+", a) for a in args[1:2]):
                 return EINVAL
+            if (b.refresh(0) or {}).get("mode") not in ("fm", "dmr"):
+                return ERJCTED                  # the radio's rigctld answers 0 but leaves P25, NXDN and YSF as they are
             line = "M %s %s" % ("FM" if args[0] == "PKTFM" else args[0], args[1] if len(args) > 1 else "0")
         r = radio.rig_command(link[0], line, self.rig_port)
         b.radio_t = 0.0                         # read the radio again

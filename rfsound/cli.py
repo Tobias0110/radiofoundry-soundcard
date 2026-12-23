@@ -75,7 +75,8 @@ def cmd_status(cfg, as_json=False):
     if s["radio_address"]:
         print("Radio       %s at %s" % (r.get("radio") or "connected", s["radio_address"]))
         if r.get("rx_hz"):
-            print("Channel     %s, %.4f MHz, %s" % (r["channel"], r["rx_hz"] / 1e6, r["mode"].upper()))
+            print("Channel     %s, %.4f MHz, %s" % (r["channel"], r["rx_hz"] / 1e6, r["mode"].upper() + ("" if r["mode"] == "fm" else
+                                                                        " (not usable for data: choose an FM channel)")))
     else:
         print("Radio       not found: connect it by USB and choose Tools > USB network")
     print("State       %s" % ("transmitting" if s["transmitting"] else "receiving" if s["receiving"] else "idle"))

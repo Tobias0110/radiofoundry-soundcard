@@ -9,7 +9,8 @@ DEFAULTS = """\
 address = auto
 
 [audio]
-# Transmit level in dB. 0: an application playing at full scale gives the radio's nominal deviation
+# Transmit level in dB. 0: an application playing at full scale gives about 3 kHz deviation (1.5 kHz on a narrow
+# channel) on radios whose level was measured, the firmware's nominal level on others
 tx_gain_db = 0
 rx_gain_db = 0
 # Receive buffer in ms. Raise it if status shows underruns

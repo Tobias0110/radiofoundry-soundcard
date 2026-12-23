@@ -216,3 +216,18 @@ def test_a_crashed_service_is_not_running(tmp_path, monkeypatch):
     assert cli.read_state() is None
     p.write_text(json.dumps({"pid": os.getpid(), "time": time.time()}))
     assert cli.read_state()
+
+
+def test_a_p25_channel_is_noticed(make, caplog):
+    """/status says fm there, and the radio's rigctld doesn't leave it"""
+    r = make()
+    r.radio.mode = "p25"
+    assert r.b.refresh(0)["mode"] == "p25"
+    assert "the channel is P25" in caplog.text
+    assert Session(r.b, "t", 1).handle("M FM 25000") == "RPRT -9\n"
+
+
+def test_transmit_level_follows_the_board():
+    assert radio.full_scale("MD-9600", "V4A/V5") == 2080
+    assert radio.full_scale("MD-9600", "V1-V3") == radio.full_scale("MD-9600", None) == 26000
+    assert radio.full_scale("something new", None) == radio.DEFAULT_PEAK

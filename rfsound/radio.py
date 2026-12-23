@@ -15,9 +15,15 @@ USB_ID = ("1fc9", "0096")       # RadioFoundry's USB network adapter
 HTTP_TIMEOUT = 2.0
 RIGCTL_PORT = 4532
 
-# The sample peak at which each radio reaches its nominal deviation (fm_tx_nominal_peak in its board file)
+# The sample peak that an application's full scale becomes. From the radio's board file (fm_tx_nominal_peak), except
+# where it was measured: about 3 kHz deviation on a 25 kHz channel, 1.5 kHz on a 12.5 kHz one, below the limiter
 NOMINAL_PEAK = {"MD-9600": 26000, "DM-1701": 13800, "MD-UV380": 13800}
+MEASURED_PEAK = {("MD-9600", "V4A/V5"): 2080}
 DEFAULT_PEAK = 13800
+
+
+def full_scale(name, revision):
+    return MEASURED_PEAK.get((name, revision)) or NOMINAL_PEAK.get(name, DEFAULT_PEAK)
 
 
 def _read(path):
@@ -94,7 +100,11 @@ def status(ip, port=80):
         s = _get(ip, "/status", port)
     except (OSError, ValueError):
         return None
-    return s if isinstance(s, dict) and "radio" in s else None
+    if not isinstance(s, dict) or "radio" not in s:
+        return None
+    # /status says "fm" on a P25, NXDN or YSF channel too
+    s["mode"] = view(ip, "core", port).get("mode") or s.get("mode", "fm")
+    return s
 
 
 def view(ip, section, port=80):

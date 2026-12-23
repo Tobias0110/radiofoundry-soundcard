@@ -62,6 +62,9 @@ the default output.
 - The firmware needs audio linking (USRP) with FM. It is in the standard build of the MD-9600, MD-UV380 and DM-1701.
   The MD-380 has it for DMR only. Radios on a serial cable (DM-32UV, DM-1801 Pro, DB25-D PRO, GD-88) send compressed
   audio, which rfsound doesn't support yet.
+- The transmit level is measured on the MD-9600 V4A/V5 only. On other radios compare with a second receiver, and set
+  `tx_gain_db` (`rfsound config`). Start low: too loud is distorted by the radio's limiter.
+- The radio's rig control can't leave a P25, NXDN or YSF channel: choose FM on the radio. `rfsound status` shows the mode.
 - On some radios the received level follows the volume knob.
 - One program at a time can use the radio's audio: stop AllStarLink or DVSwitch on the same radio first.
 
@@ -72,13 +75,14 @@ the default output.
 
 | Checked | How |
 |---|---|
-| Transmit on an MD-9600 | a tone and a Direwolf packet into a dummy load: the radio got every frame, without underruns. The signal itself has not been measured or decoded off the air |
+| Transmit on an MD-9600 (V4A/V5), measured with an RTL-SDR | 40 of 40 packets at 1200 baud and a Direwolf beacon decoded. Linear up to full scale: 1 kHz gives 2.1 kHz deviation, signal to noise and distortion 28 dB. A 60 s tone keeps its timing within 0.004 ms (SSTV) |
 | rfsound killed while transmitting | the MD-9600 stopped within 0.8 s |
 | Receive on an MD-9600 | not yet with a signal |
 | Direwolf 1.6 and 1.7, both ways | against a simulated radio, on PipeWire (Ubuntu 24.04) and PulseAudio (Debian 12 and 13, Ubuntu 22.04 and 24.04) |
 | The package's service start at login | not yet |
 | QSSTV | not yet |
-| Windows | planned: the same bridge with VB-CABLE |
+| Windows | planned next: the same bridge with VB-CABLE |
+| Radios on a serial cable | after Windows |
 
 ## Development
 
@@ -88,6 +92,7 @@ Python 3.9 or later, standard library only.
 python3 -m rfsound -v run          # from the source tree (stop the service first)
 python3 -m pytest                  # simulated radio and sound card
 python3 tests/e2e_direwolf.py      # real sound server and Direwolf, simulated radio; transmits nothing
+python3 tests/onair_sdr.py levels sstv packet    # TRANSMITS: measures the signal with an RTL-SDR
 packaging/build-deb.sh             # dist/*.deb
 ```
 
