@@ -161,7 +161,7 @@ def sample_rate(direction, endpoint_id):
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"%s\%s\%s\Properties" % (
                 ENDPOINTS, "Render" if direction == "Out" else "Capture", endpoint_id.rpartition(".")[2])) as k:
             blob = winreg.QueryValueEx(k, DEVICE_FORMAT)[0]
-        return struct.unpack_from("<I", blob, 16)[0]        # 12 bytes of header, then WAVEFORMATEX
+        return struct.unpack_from("<I", blob, 12)[0]        # 8 bytes of header, then WAVEFORMATEX
     except (OSError, TypeError, struct.error):
         return None
 

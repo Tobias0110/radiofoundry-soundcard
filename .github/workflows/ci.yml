@@ -83,8 +83,8 @@ jobs:
           $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\RadioFoundry sound card\Settings.lnk")
           "Settings: $($s.TargetPath) $($s.Arguments)"
           foreach ($i in 1, 2) {
-            Start-Process $s.TargetPath $s.Arguments -Wait
-            Start-Sleep 2
+            Start-Process $s.TargetPath $s.Arguments     # -Wait would wait for Notepad too
+            Start-Sleep 5
             $n = Get-CimInstance Win32_Process -Filter "Name='notepad.exe'"
             "Notepad: $($n.CommandLine)"
             if (-not ("$($n.CommandLine)" -like "*rfsound.conf*")) { throw "Settings didn't open Notepad" }
