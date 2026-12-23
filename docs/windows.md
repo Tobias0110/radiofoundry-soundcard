@@ -18,7 +18,8 @@ everything in [windows-test.md](windows-test.md) works. **Not tested: Windows 11
 - So Status and the log warn when an end of HiFi-CABLE in use isn't at 48000 Hz (`CableCard.warning`). The rate is the
   device's Default Format, read each time from the registry (`MMDevices\Audio\...\Properties`, not documented by
   Microsoft); the way from a WinMM number to the device is `DRV_QUERYFUNCTIONINSTANCEID`. If it can't be read there is
-  no warning. CI reads VB-CABLE's rates this way; **the warning itself hasn't been seen with a real HiFi-CABLE yet**.
+  no warning. CI reads VB-CABLE's rates this way. With a real HiFi-CABLE on Windows 10 the warning came at
+  44100 Hz and went at 48000 Hz without restarting rfsound.
 - One cable for both directions (`CableCard.shared`) works because the radio is half duplex and PTT comes from Hamlib.
   What we capture while receiving is our own output: the queue is replaced by silence at the start of a transmission,
   and **VOX stays off**: it would transmit what we receive.

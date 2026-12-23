@@ -18,8 +18,8 @@ a **dummy load**; for step 6 an antenna. Only steps 5 and 7 transmit.
 
 ## 2. Install rfsound
 
-1. Run `radiofoundry-soundcard_0.1.0_setup.exe`. It is in the project's `dist` folder, and on GitHub under Actions > the
-   newest run on main > Artifacts > windows-setup.
+1. Run `radiofoundry-soundcard_0.1.1_setup.exe` from the
+   [latest release](https://github.com/Tobias0110/radiofoundry-soundcard/releases/latest).
 2. Windows warns because the file isn't signed: **More info**, **Run anyway**.
 3. Leave "Start now" on.
 
@@ -92,10 +92,9 @@ Direwolf for Windows can't use Hamlib, so it needs VOX, and VOX needs a second c
    1. Press Windows+R, type `mmsys.cpl`, Enter: the old Sound window opens.
    2. **Playback** tab: double-click **Hi-Fi Cable Input** > **Advanced** > Default Format: **2 channel, 24 bit, 48000 Hz**, OK.
    3. **Recording** tab: the same with **Hi-Fi Cable Output**.
-   Versions after 0.1.0 show a warning in Status while one end has another rate.
+   Status shows a warning while one end has another rate.
 3. Start menu > RadioFoundry sound card > **Settings** opens the settings file in Notepad. Remove the `#` before `vox` and
-   write `vox = yes`. Save. (Version 0.1.0 has no such entry: `"%LOCALAPPDATA%\Programs\rfsound\rfsound.exe" config`
-   names the file.)
+   write `vox = yes`. Save.
 4. Start menu: Stop, then Start. Status now shows **Hi-Fi Cable Output** as the device to record from, and "and VOX".
 5. **Connect the dummy load again**, and go back to the channel of step 3. Change `rf.conf`:
 

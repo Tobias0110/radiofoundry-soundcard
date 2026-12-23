@@ -20,7 +20,7 @@ Download the file for your system from the
 
 ```sh
 cd ~/Downloads                      # the folder with the .deb file
-sudo apt install ./radiofoundry-soundcard_0.1.0_all.deb
+sudo apt install ./radiofoundry-soundcard_0.1.1_all.deb
 ```
 
 It starts with your desktop session. On the radio choose **Tools > USB network** ("Switch USB to network") and an **FM
@@ -37,7 +37,7 @@ Without a desktop session (a Raspberry Pi in the attic): `sudo loginctl enable-l
 1. Install [VB-CABLE](https://vb-audio.com/Cable/), a virtual audio cable (donationware by VB-Audio), and restart.
 2. In Windows' sound settings choose your **speakers** as the default output again. Otherwise every system sound goes to
    the radio.
-3. Run `radiofoundry-soundcard_0.1.0_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
+3. Run `radiofoundry-soundcard_0.1.1_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
 Windows.
 4. On the radio choose **Tools > USB network** and an FM channel. Start menu > RadioFoundry sound card > **Status**
 names the two devices for your program.
@@ -54,8 +54,9 @@ Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
    - Press Windows+R, type `mmsys.cpl`, Enter.
    - **Playback** tab: double-click *Hi-Fi Cable Input*, **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
    - **Recording** tab: the same with *Hi-Fi Cable Output*.
-3. Set `vox = yes` in the settings file: Start menu > RadioFoundry sound card > **Settings** opens it in Notepad (in
-   version 0.1.0 `rfsound config` only names it). Remove the `#` before `vox`, save, then Stop and Start.
+   - **Status** in the Start menu shows a warning as long as one end is wrong.
+3. Set `vox = yes` in the settings file: Start menu > RadioFoundry sound card > **Settings** opens it in Notepad.
+   Remove the `#` before `vox`, save, then Stop and Start.
 4. In Direwolf's file use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"`, without a `PTT` line.
 
 ## Set up your program
@@ -190,7 +191,7 @@ nano ~/.config/rfsound/rfsound.conf         # remove the # before a line to chan
 systemctl --user restart rfsound
 ```
 
-On Windows: Start menu > RadioFoundry sound card > **Settings** (after version 0.1.0), then Stop and Start.
+On Windows: Start menu > RadioFoundry sound card > **Settings**, then Stop and Start.
 
 If you change `rigctl_port`, write the new port instead of 4532 in every program.
 
@@ -256,6 +257,7 @@ Windows 10 (22H2), an MD-9600 and Direwolf 1.8.1, tried by hand:
 | Radio found over USB, channel shown, test tone | works |
 | Receiving APRS off the air, VB-CABLE alone | works |
 | Receiving APRS off the air, HiFi-CABLE as second cable | works with both ends at 48000 Hz; clicks with one end (the default) or both at 44100 Hz |
+| Warning about HiFi-CABLE's rate, Settings in the Start menu, installing over an older version | works |
 | Sending an APRS beacon by VOX, two cables | works, decoded by a distant receiver |
 
 ### With a simulated radio
