@@ -128,7 +128,8 @@ class Bridge:
                 self.key_checked = False
                 self.rx.end()
                 if getattr(self.card, "shared", False):
-                    self.txq.clear()            # received audio, on a cable for both directions
+                    # Received audio, on a cable for both directions. Its length stays, as the cushion
+                    self.txq = collections.deque([usrp.SILENCE] * len(self.txq))
                 log.info("transmitting (%s)", owner)
             return True
 

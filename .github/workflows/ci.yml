@@ -66,9 +66,14 @@ jobs:
             $s.Open("ReadWrite"); $s.Add($c.SignerCertificate); $s.Close()
           }
           $p = Start-Process $exe "-i", "-h" -PassThru
-          $p.WaitForExit(60000)
-          Restart-Service AudioEndpointBuilder -Force; Start-Service AudioSrv
-          Start-Sleep 3
+          $p.WaitForExit(25000)
+          if (-not $p.HasExited) { $p.Kill() }
+          Restart-Service AudioEndpointBuilder -Force; Restart-Service AudioSrv -Force
+          foreach ($i in 1..15) {
+            Start-Sleep 2
+            if (Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | Where-Object FriendlyName -Match "Hi-Fi") { break }
+          }
+          Get-PnpDevice -Class AudioEndpoint | Format-Table Status, FriendlyName
           Get-PnpDevice -Class MEDIA | Format-Table Status, FriendlyName, InstanceId
           python -c "from rfsound import audio_winmm as a; print(a.devices('Out'), a.devices('In')); a.choose(a.devices('Out'), a.devices('In')); assert any('Hi-Fi' in n for n in a.devices('Out'))"
       - name: End to end, two cables
