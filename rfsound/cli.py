@@ -7,7 +7,6 @@ import os
 import signal
 import socket
 import struct
-import subprocess
 import sys
 import threading
 import time
@@ -23,7 +22,7 @@ def cmd_run(cfg):
     if old:
         print("rfsound already runs (process %d)" % old["pid"], file=sys.stderr)
         return 1
-    bridge = Bridge(cfg, default_card())
+    bridge = Bridge(cfg, default_card(cfg))
     port = cfg.getint("ptt", "rigctl_port")
     if port:
         host = cfg.get("ptt", "rigctl_host")
@@ -38,7 +37,8 @@ def cmd_run(cfg):
     for s in (signal.SIGINT, signal.SIGTERM):
         signal.signal(s, lambda *_: done.set())
     bridge.start()
-    done.wait()
+    while not done.wait(1):                     # a wait without an end can't be interrupted on Windows
+        pass
     if server:
         server.shutdown()
     bridge.stop()
@@ -59,6 +59,10 @@ def read_state():
             os.kill(s["pid"], 0)                # it may have crashed a moment ago
         except (OSError, KeyError):
             return None
+    else:
+        from .windows import running
+        if not running(s.get("pid", 0)):
+            return None
     return s
 
 
@@ -68,10 +72,14 @@ def cmd_status(cfg, as_json=False):
         print(json.dumps(s))
         return 0 if s else 1
     if not s:
-        print("rfsound isn't running. Start it: systemctl --user start rfsound")
+        print("rfsound isn't running. Start it: " + ("rfsoundw run, or from the Start menu" if sys.platform == "win32"
+                                                    else "systemctl --user start rfsound"))
         return 1
     r = s["radio"] or {}
     print("Sound card  %s" % ("ready" if s["sound_card"] else "not available"))
+    if s["sound_card"]:
+        print("Your program plays to     %s" % s["devices"]["output"])
+        print("Your program records from %s" % s["devices"]["input"])
     if s["radio_address"]:
         print("Radio       %s at %s" % (r.get("radio") or "connected", s["radio_address"]))
         if r.get("rx_hz"):
@@ -91,8 +99,14 @@ def cmd_status(cfg, as_json=False):
 
 def cmd_tone(cfg, hz, seconds):
     """Through the same path an application uses: the sound card and Hamlib PTT"""
-    from .audio_pulse import TX_SINK
-    if not read_state():
+    s = read_state()
+    if sys.platform == "win32":
+        from .audio_winmm import play
+        device = {"name": s["devices"].get("output")} if s else {}
+    else:
+        from .audio_pulse import play
+        device = {}
+    if not s:
         print("rfsound isn't running", file=sys.stderr)
         return 1
     n = int(48000 * seconds)
@@ -103,11 +117,20 @@ def cmd_tone(cfg, hz, seconds):
             print("the radio can't transmit now: see rfsound status", file=sys.stderr)
             return 1
         time.sleep(0.3)
-        subprocess.run(["pacat", "--playback", "--device=" + TX_SINK, "--raw", "--format=s16le", "--rate=48000",
-                        "--channels=1", "--latency-msec=60"], input=pcm)
+        play(pcm, 48000, **device)
         s.sendall(b"T 0\n")
         s.recv(64)
     print("sent %g Hz for %g s" % (hz, seconds))
+    return 0
+
+
+def cmd_stop():
+    s = read_state()
+    if s:
+        os.kill(s["pid"], signal.SIGTERM)
+        if sys.platform == "win32":             # ended at once: the radio stops by itself when frames stop
+            os.unlink(config.state_path())
+    print("stopped" if s else "rfsound isn't running")
     return 0
 
 
@@ -115,7 +138,7 @@ def cmd_config():
     path = config.user_path()
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write("".join("#" + ln if ln.strip() and ln[0] not in "#[" else ln
                             for ln in config.DEFAULTS.splitlines(True)))
     print(path)
@@ -135,7 +158,12 @@ def main(argv=None):
     p.add_argument("--hz", type=float, default=1000)
     p.add_argument("--seconds", type=float, default=3)
     sub.add_parser("config", help="create the settings file if there is none, and print its path")
+    sub.add_parser("stop", help="end a running rfsound")
     a = ap.parse_args(argv)
+    if sys.platform == "win32":
+        from . import windows
+        windows.redirect_output(os.path.join(os.path.dirname(config.state_path()), "rfsound.log"))
+        windows.fine_timer()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(levelname)s: %(message)s")
     try:
         cfg = config.load(a.config)
@@ -148,4 +176,6 @@ def main(argv=None):
         return cmd_status(cfg, a.json)
     if a.cmd == "tone":
         return cmd_tone(cfg, a.hz, min(a.seconds, 60))
+    if a.cmd == "stop":
+        return cmd_stop()
     return cmd_config()

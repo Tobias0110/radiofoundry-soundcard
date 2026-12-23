@@ -1,12 +1,17 @@
 """A simulated radio (USRP over UDP and /status) and a simulated sound card"""
+import array
+import cmath
 import http.server
 import json
+import math
 import queue
 import socket
 import threading
 import time
 
 from rfsound import usrp
+
+HZ = 1900
 
 
 class FakeRadio:
@@ -69,7 +74,7 @@ class FakeCard:
 
     def open(self):
         self.closed = False
-        self.due = time.monotonic()
+        self.due = time.perf_counter()
 
     def play(self, *frames):
         for f in frames:
@@ -77,7 +82,7 @@ class FakeCard:
 
     def read(self):
         self.due += usrp.FRAME_S
-        time.sleep(max(0, self.due - time.monotonic()))
+        time.sleep(max(0, self.due - time.perf_counter()))
         if self.closed:
             return None
         try:
@@ -94,9 +99,39 @@ class FakeCard:
 
 
 def wait(cond, timeout=3.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
+    end = time.perf_counter() + timeout
+    while time.perf_counter() < end:
         if cond():
             return True
         time.sleep(0.005)
     return False
+
+
+def tone(rate, seconds):
+    return array.array("h", [int(12000 * math.sin(2 * math.pi * HZ * i / rate)) for i in range(int(rate * seconds))])
+
+
+def phase_steps(pcm, rate=8000):
+    """(seconds of tone, largest phase step between 20 ms blocks in degrees), without 0.2 s at each end"""
+    a = array.array("h", pcm)
+    n = rate // 50
+    ph = []
+    for k in range(len(a) // n):
+        z = sum(a[k * n + i] * cmath.exp(-2j * math.pi * HZ * (k * n + i) / rate) for i in range(n)) / n
+        ph.append(cmath.phase(z) if abs(z) > 2000 else None)
+    on = [i for i, p in enumerate(ph) if p is not None]
+    if not on:
+        return 0, 999
+    mid = ph[on[0] + 10:on[-1] - 9]
+    if None in mid:
+        return len(on) / 50, 999
+    return len(on) / 50, max(abs(math.degrees(cmath.phase(cmath.exp(1j * (b - a))))) for a, b in zip(mid, mid[1:]))
+
+
+def play_from_radio(radio, pcm):
+    due = time.perf_counter()
+    for i in range(0, len(pcm) - len(pcm) % usrp.FRAME_BYTES, usrp.FRAME_BYTES):
+        radio.send(True, pcm[i:i + usrp.FRAME_BYTES])
+        due += usrp.FRAME_S
+        time.sleep(max(0, due - time.perf_counter()))
+    radio.send(False)

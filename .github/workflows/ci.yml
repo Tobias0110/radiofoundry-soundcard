@@ -24,3 +24,67 @@ jobs:
         with:
           name: deb
           path: dist/*.deb
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest pyinstaller
+      - run: python -m pytest
+      - name: VB-CABLE
+        uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a
+      - name: Direwolf
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download 1.8.1 -R wb2osz/direwolf -p "*x86_64.zip" -O dw.zip
+          Expand-Archive dw.zip $env:RUNNER_TEMP\dw
+      - name: End to end, one cable
+        run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName
+      - name: Second cable
+        id: hifi
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          curl.exe -sSfL -o hifi.zip https://download.vb-audio.com/Download_CABLE/HiFiCableAsioBridgeSetup_v1007.zip
+          Expand-Archive hifi.zip $env:RUNNER_TEMP\hifi
+          $exe = "$env:RUNNER_TEMP\hifi\HiFiCableAsioBridgeSetup.exe"
+          $c = (Get-AuthenticodeSignature $exe); $c | Format-List Status, SignerCertificate
+          if ($c.SignerCertificate) {
+            $s = New-Object System.Security.Cryptography.X509Certificates.X509Store("TrustedPublisher", "LocalMachine")
+            $s.Open("ReadWrite"); $s.Add($c.SignerCertificate); $s.Close()
+          }
+          $p = Start-Process $exe "-i", "-h" -PassThru
+          $p.WaitForExit(60000)
+          Restart-Service AudioEndpointBuilder -Force; Start-Service AudioSrv
+          Start-Sleep 3
+          Get-PnpDevice -Class MEDIA | Format-Table Status, FriendlyName, InstanceId
+          python -c "from rfsound import audio_winmm as a; print(a.devices('Out'), a.devices('In')); a.choose(a.devices('Out'), a.devices('In')); assert any('Hi-Fi' in n for n in a.devices('Out'))"
+      - name: End to end, two cables
+        if: steps.hifi.outcome == 'success'
+        run: python tests/e2e_windows.py (Get-ChildItem $env:RUNNER_TEMP\dw -Directory)[0].FullName
+      - name: Build
+        if: success() || failure()
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          packaging\build-windows.ps1
+      - name: Install, run, stop, remove
+        run: |
+          $setup = (Get-ChildItem dist\*_setup.exe)[0].FullName
+          Start-Process $setup "/VERYSILENT" -Wait
+          $d = "$env:LOCALAPPDATA\Programs\rfsound"
+          Start-Process "$d\rfsoundw.exe" run
+          Start-Sleep 6
+          & "$d\rfsound.exe" status
+          if ($LASTEXITCODE) { Get-Content $env:LOCALAPPDATA\rfsound\rfsound.log; exit 1 }
+          Get-Content $env:LOCALAPPDATA\rfsound\rfsound.log
+          Start-Process "$d\unins000.exe" "/VERYSILENT" -Wait
+          Start-Sleep 3
+          if ((Get-Process rfsoundw -ErrorAction SilentlyContinue) -or (Test-Path "$d\rfsound.exe")) { throw "left behind" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: dist/*_setup.exe

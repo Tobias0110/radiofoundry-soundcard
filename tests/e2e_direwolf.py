@@ -8,8 +8,6 @@
 3. the simulated radio plays those frames back as received audio, and Direwolf decodes its own beacon
 """
 import array
-import cmath
-import math
 import os
 import subprocess
 import sys
@@ -19,44 +17,13 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
-from fakes import FakeRadio, wait  # noqa: E402
+from fakes import FakeRadio, phase_steps, play_from_radio, tone, wait  # noqa: E402
 from rfsound import config, usrp  # noqa: E402
 from rfsound.audio_pulse import RX_SOURCE, TX_SINK, PulseCard  # noqa: E402
 from rfsound.bridge import Bridge  # noqa: E402
 from rfsound.rigserver import RigServer  # noqa: E402
 
-HZ = 1900
 RAW = ["--raw", "--format=s16le", "--channels=1"]
-
-
-def tone(rate, seconds):
-    return array.array("h", [int(12000 * math.sin(2 * math.pi * HZ * i / rate)) for i in range(int(rate * seconds))])
-
-
-def phase_steps(pcm, rate=8000):
-    """(seconds of tone, largest phase step between 20 ms blocks in degrees), without 0.2 s at each end"""
-    a = array.array("h", pcm)
-    n = rate // 50
-    ph = []
-    for k in range(len(a) // n):
-        z = sum(a[k * n + i] * cmath.exp(-2j * math.pi * HZ * (k * n + i) / rate) for i in range(n)) / n
-        ph.append(cmath.phase(z) if abs(z) > 2000 else None)
-    on = [i for i, p in enumerate(ph) if p is not None]
-    if not on:
-        return 0, 999
-    mid = ph[on[0] + 10:on[-1] - 9]
-    if None in mid:
-        return len(on) / 50, 999
-    return len(on) / 50, max(abs(math.degrees(cmath.phase(cmath.exp(1j * (b - a))))) for a, b in zip(mid, mid[1:]))
-
-
-def play_from_radio(radio, pcm):
-    due = time.monotonic()
-    for i in range(0, len(pcm) - len(pcm) % usrp.FRAME_BYTES, usrp.FRAME_BYTES):
-        radio.send(True, pcm[i:i + usrp.FRAME_BYTES])
-        due += usrp.FRAME_S
-        time.sleep(max(0, due - time.monotonic()))
-    radio.send(False)
 
 
 def main():
@@ -68,7 +35,7 @@ def main():
             fails.append(name)
 
     tmp = tempfile.mkdtemp(prefix="rfsound-e2e-")
-    cfg = config.load("/dev/null")
+    cfg = config.load(os.devnull)
     radio = FakeRadio()
     b = Bridge(cfg, PulseCard(), lambda: ("127.0.0.1", "127.0.0.1"), radio.port, 0, radio.http_port,
                os.path.join(tmp, "status.json"))

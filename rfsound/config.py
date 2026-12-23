@@ -15,6 +15,10 @@ tx_gain_db = 0
 rx_gain_db = 0
 # Receive buffer in ms. Raise it if status shows underruns
 rx_buffer_ms = 80
+# Windows: the virtual audio cables, by the beginning of their name ("CABLE" for "CABLE Input"). auto takes VB-CABLE for
+# transmit and, if there is a second one such as Hi-Fi Cable, that for receive
+tx_cable = auto
+rx_cable = auto
 
 [ptt]
 # Hamlib "NET rigctl" (model 2) server for the applications' PTT and frequency. port = 0 turns it off
@@ -57,10 +61,10 @@ def load(path=None):
     known = {s: set(cfg[s]) for s in cfg.sections()}
     try:
         if path:
-            with open(path) as f:
+            with open(path, encoding="utf-8-sig") as f:
                 cfg.read_file(f)
         else:
-            cfg.read(["/etc/rfsound/rfsound.conf", user_path()])
+            cfg.read(["/etc/rfsound/rfsound.conf", user_path()], encoding="utf-8-sig")
         for s in cfg.sections():
             for k in cfg[s]:
                 if k not in known.get(s, ()):

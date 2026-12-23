@@ -43,7 +43,15 @@ def _env():
     return dict(os.environ, LC_ALL="C")
 
 
+def play(pcm, rate, name=TX_SINK):
+    """Play as an application would; returns when it has been played"""
+    subprocess.run(["pacat", "--playback", "--device=" + name, "--raw", "--format=s16le", "--rate=%d" % rate,
+                    "--channels=1", "--latency-msec=60"], input=pcm)
+
+
 class PulseCard:
+    names = {"output": "RadioFoundry TX (to radio)", "input": "RadioFoundry RX (from radio)"}
+
     def __init__(self):
         self._modules = []
         self._play = self._rec = None
@@ -75,7 +83,7 @@ class PulseCard:
         card is ready once silence flows at the normal rate"""
         flowing = 0
         blocked = False
-        due = time.monotonic()
+        due = time.perf_counter()
         for _ in range(200):
             flowing = flowing + 1 if self.write(SILENCE) else 0
             blocked = blocked or not flowing
@@ -84,7 +92,7 @@ class PulseCard:
                     time.sleep(FRAME_S / 4)     # what piled up would stay as delay
                 return
             due += FRAME_S
-            time.sleep(max(0, due - time.monotonic()))
+            time.sleep(max(0, due - time.perf_counter()))
         raise AudioError("the sound server doesn't play")
 
     def _load(self, *args):

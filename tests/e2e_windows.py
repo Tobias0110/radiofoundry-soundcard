@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+r"""The whole path on Windows with real virtual cables, against a simulated radio. Transmits nothing.
+
+  python tests\e2e_windows.py C:\path\to\direwolf      the folder of the official Windows release
+
+One cable: a tone each way, a packet keyed through Hamlib, Direwolf decodes it from the card.
+Two cables: also a beacon of Direwolf itself, keyed by VOX (its Windows version has no Hamlib).
+"""
+import array
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import wave
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+from fakes import FakeRadio, phase_steps, play_from_radio, tone, wait  # noqa: E402
+from rfsound import audio_winmm, config, usrp, windows  # noqa: E402
+from rfsound.bridge import Bridge  # noqa: E402
+from rfsound.rigserver import RigServer  # noqa: E402
+
+
+class Recorder(threading.Thread):
+    """An application that records"""
+
+    def __init__(self, name):
+        super().__init__(daemon=True)
+        self.s = audio_winmm.Stream("In", audio_winmm.devices("In").index(name))
+        self.done, self.pcm = False, b""
+        while self.s.put():
+            pass
+        self.s.call("Start", self.s.h)
+        self.start()
+
+    def run(self):
+        i = 0
+        while not self.done:
+            x = self.s.headers[i]
+            if not x.flags & audio_winmm.WHDR_DONE:
+                audio_winmm.kernel32.WaitForSingleObject(self.s.event, 200)
+                continue
+            self.pcm += audio_winmm.ctypes.string_at(x.data, x.recorded)
+            self.s.put()
+            i = (i + 1) % len(self.s.headers)
+
+    def stop(self):
+        self.done = True
+        self.join()
+        self.s.close()
+        return self.pcm
+
+
+def main(dwdir):
+    fails = []
+
+    def check(name, ok, detail=""):
+        print("%-6s %s  %s" % ("ok" if ok else "FAILED", name, detail), flush=True)
+        if not ok:
+            fails.append(name)
+
+    windows.fine_timer()
+    print("playback:", audio_winmm.devices("Out"), "\nrecording:", audio_winmm.devices("In"), flush=True)
+    tmp = tempfile.mkdtemp(prefix="rfsound-e2e-")
+    log = os.path.join(tmp, "direwolf.log")
+    cfg = config.load(os.devnull)
+    cfg["ptt"]["vox"] = "yes"                   # off by itself with one cable
+    radio = FakeRadio()
+    card = audio_winmm.CableCard()
+    b = Bridge(cfg, card, lambda: ("127.0.0.1", "127.0.0.1"), radio.port, 0, radio.http_port,
+               os.path.join(tmp, "status.json"))
+    rig = RigServer(b, "127.0.0.1", 0)
+    rig.start()
+    b.start()
+    dw = None
+    try:
+        check("sound card opens", wait(lambda: b.card_ok and radio.peer, 15), str(card.names))
+        if fails:
+            return 1
+        print("cables:", "one" if card.shared else "two", flush=True)
+        time.sleep(1)
+
+        r = Recorder(card.names["input"])
+        time.sleep(0.7)
+        play_from_radio(radio, tone(8000, 8).tobytes())
+        time.sleep(0.7)
+        pcm = r.stop()
+        s, step = phase_steps(pcm)
+        check("receive is continuous", s > 7.9 and step < 5, "%.2f s, step %.1f deg, peak %d of 12000"
+              % (s, step, max(array.array("h", pcm), default=0)))
+
+        def transmit(pcm, rate):
+            n = len(radio.frames)
+            with socket.create_connection(rig.server_address) as c:
+                c.sendall(b"T 1\n")
+                assert c.recv(64) == b"RPRT 0\n"
+                time.sleep(0.3)
+                audio_winmm.play(pcm, rate, card.names["output"])
+                c.sendall(b"T 0\n")
+                c.recv(64)
+            wait(lambda: not b.keyed)
+            time.sleep(0.1)
+            return b"".join(f[3] for f in radio.frames[n:] if f[1])
+
+        pcm = transmit(tone(48000, 8).tobytes(), 48000)
+        s, step = phase_steps(pcm)
+        a = array.array("h", pcm)
+        tail = next((i for i, v in enumerate(reversed(a)) if abs(v) > 500), len(a)) / 8
+        check("transmit is continuous", s > 7.9 and step < 5, "%.2f s, step %.1f deg, peak %d" % (s, step, max(a, default=0)))
+        check("the end isn't cut", tail > 60, "%.0f ms of silence before the unkey" % tail)
+
+        # a packet through Hamlib PTT, then back to Direwolf
+        txt, wav = os.path.join(tmp, "p.txt"), os.path.join(tmp, "p.wav")
+        with open(txt, "w") as f:
+            f.write("N0CALL-1>TEST:rfsound-hamlib\n")
+        subprocess.run([os.path.join(dwdir, "gen_packets.exe"), "-r", "48000", "-o", wav, txt], check=True,
+                       stdout=subprocess.DEVNULL)
+        with wave.open(wav) as f:
+            sent = transmit(f.readframes(f.getnframes()), 48000)
+        conf = os.path.join(tmp, "direwolf.conf")
+        with open(conf, "w") as f:
+            f.write('ADEVICE "%s" "%s"\nARATE 48000\nCHANNEL 0\nMYCALL N0CALL-1\nMODEM 1200\nTXDELAY 30\nAGWPORT 0\n'
+                    "KISSPORT 0\n" % (card.names["input"].split(" (")[0], card.names["output"].split(" (")[0]))
+            if not card.shared:
+                f.write('PBEACON delay=0:12 every=30 symbol="car" lat=48^00.00N long=16^00.00E comment="rfsound-vox"\n')
+        n = len(radio.frames)
+        dw = subprocess.Popen([os.path.join(dwdir, "direwolf.exe"), "-t", "0", "-c", conf], cwd=dwdir,
+                              stdout=open(log, "w"), stderr=subprocess.STDOUT)
+        time.sleep(4)
+
+        def heard(what):
+            return len(re.findall(r"(?m)^\[0\.\d.*" + what, open(log, errors="replace").read()))
+        play_from_radio(radio, sent)
+        check("Direwolf decodes the packet", wait(lambda: heard("rfsound-hamlib"), 5))
+        if not card.shared:
+            check("Direwolf keys the radio by VOX", wait(lambda: b.keyed, 20))
+            wait(lambda: not b.keyed, 10)
+            time.sleep(0.1)
+            play_from_radio(radio, b"".join(f[3] for f in radio.frames[n:] if f[1]))
+            check("Direwolf decodes its beacon", wait(lambda: heard("rfsound-vox"), 5))
+        check("no frame was lost", b.rx.lost == b.rx.underruns == b.rx.overflows == 0 and b.card_drops == 0,
+              str({k: v for k, v in b.state().items() if k.startswith(("rx_", "tx_", "card"))}))
+        if fails:
+            print(open(log, errors="replace").read())
+    finally:
+        if dw:
+            dw.terminate()
+            dw.wait()
+        rig.shutdown()
+        b.stop()
+        radio.close()
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))

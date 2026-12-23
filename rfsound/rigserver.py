@@ -7,6 +7,7 @@ import logging
 import re
 import socket
 import socketserver
+import sys
 import threading
 
 from . import radio
@@ -159,7 +160,7 @@ class _Handler(socketserver.StreamRequestHandler):
 
 
 class RigServer(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
+    allow_reuse_address = sys.platform != "win32"       # there it would let two programs share the port
     daemon_threads = True
 
     def __init__(self, bridge, host, port, rig_port=radio.RIGCTL_PORT):

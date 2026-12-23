@@ -114,7 +114,7 @@ class Bridge:
                 if not self.owners:
                     self.locked_out = False
                     if self.keyed and not self.release_t:
-                        self.release_t = time.monotonic()
+                        self.release_t = time.perf_counter()
                         self.drain = len(self.txq)      # captured before the release: still to be sent
                 return True
             if self.link is None or self.locked_out or not self.card_ok:
@@ -123,9 +123,11 @@ class Bridge:
             self.release_t = 0.0
             if not self.keyed:
                 self.keyed = True
-                self.key_t = time.monotonic()
+                self.key_t = time.perf_counter()
                 self.key_checked = False
                 self.rx.end()
+                if getattr(self.card, "shared", False):
+                    self.txq.clear()            # received audio, on a cable for both directions
                 log.info("transmitting (%s)", owner)
             return True
 
@@ -153,7 +155,7 @@ class Bridge:
             self.release_t = 0.0
             for _ in range(2):                  # the second in case the first is lost
                 self._send(False)
-            log.info("transmission ended after %.1f s", time.monotonic() - self.key_t)
+            log.info("transmission ended after %.1f s", time.perf_counter() - self.key_t)
 
     # --- sound card
 
@@ -170,11 +172,15 @@ class Bridge:
             self.warned.discard("card")
             self.card_ok = True
             log.info("sound card ready")
+            vox = self.vox
+            if vox and getattr(self.card, "shared", False):
+                vox = False                     # it would hear, and transmit, what we receive
+                self._warn_once("vox", "VOX needs a second audio cable for receive: it stays off")
             while True:
                 pcm = self.card.read()
                 if pcm is None:
                     break
-                if self.vox:
+                if vox:
                     self._run_vox(pcm)
                 with self.lock:
                     self.txq.append(pcm)
@@ -191,7 +197,7 @@ class Bridge:
                 self.stop_event.wait(1)
 
     def _run_vox(self, pcm):
-        now = time.monotonic()
+        now = time.perf_counter()
         if level_db(pcm) > self.vox_db:
             self.vox_t = now
             if "vox" not in self.owners:
@@ -202,19 +208,19 @@ class Bridge:
     # --- the 20 ms clock: both the virtual card and we run on the computer's clock, so nothing drifts here
 
     def _clock_loop(self):
-        due = time.monotonic()
+        due = time.perf_counter()
         while not self.stop_event.is_set():
             due += usrp.FRAME_S
-            delay = due - time.monotonic()
+            delay = due - time.perf_counter()
             if delay > 0:
                 time.sleep(delay)
             elif delay < -0.5:
-                due = time.monotonic()          # suspended, or stalled: don't catch up
+                due = time.perf_counter()          # suspended, or stalled: don't catch up
             pcm = self.rx.pop()
             idle = pcm is usrp.SILENCE and not self.rx.active
             if self.card_ok and not self.card.write(pcm if idle else scale(pcm, self.rx_gain), idle):
                 self.card_drops += 1
-            self._tx_tick(time.monotonic())
+            self._tx_tick(time.perf_counter())
 
     def _tx_tick(self, now):
         with self.lock:
@@ -251,7 +257,7 @@ class Bridge:
         hello_t = -1e9
         misses = 0
         while not self.stop_event.is_set():
-            now = time.monotonic()
+            now = time.perf_counter()
             found = self.find()
             if found != self.link:
                 self._disconnect()
@@ -334,7 +340,7 @@ class Bridge:
             if typ != usrp.TYPE_VOICE or len(body) != usrp.FRAME_BYTES:
                 continue
             self.frames_in += 1
-            self.last_rx = time.monotonic()
+            self.last_rx = time.perf_counter()
             if keyup:
                 self._check_silence(any(body))
             if not self.keyed:
@@ -355,14 +361,14 @@ class Bridge:
         if link is None:
             return None
         busy = self.keyed or self.rx.receiving
-        if self.radio and (busy or time.monotonic() - self.radio_t < max_age):
+        if self.radio and (busy or time.perf_counter() - self.radio_t < max_age):
             return self.radio
         s = radio.status(link[0], self.http_port)
         if s is not None:
             if s["mode"] != "fm" and s["mode"] != self.radio.get("mode"):
                 log.warning("the channel is %s: digital voice destroys data and SSTV signals, choose an FM channel",
                             s["mode"].upper())
-            self.radio, self.radio_t = s, time.monotonic()
+            self.radio, self.radio_t = s, time.perf_counter()
         return s
 
     def _check_keyed(self, now):
@@ -380,7 +386,7 @@ class Bridge:
     def state(self):
         return {
             "version": __version__, "pid": os.getpid(), "time": time.time(),
-            "sound_card": self.card_ok, "radio_address": self.link[0] if self.link else None,
+            "sound_card": self.card_ok, "devices": getattr(self.card, "names", {}), "radio_address": self.link[0] if self.link else None,
             "radio": {k: self.radio.get(k) for k in ("radio", "version", "channel", "rx_hz", "mode", "bw", "power")}
             if self.radio else None,
             "radio_muted": "silent" in self.warned, "transmitting": self.keyed, "receiving": self.squelch_open, "vox": self.vox,
@@ -400,8 +406,11 @@ class Bridge:
             self._warn_once("state", "status file: %s", e)
 
 
-def default_card():
+def default_card(cfg):
+    if sys.platform == "win32":
+        from .audio_winmm import CableCard
+        return CableCard(cfg.get("audio", "tx_cable").strip(), cfg.get("audio", "rx_cable").strip())
     if sys.platform.startswith("linux"):
         from .audio_pulse import PulseCard
         return PulseCard()
-    raise SystemExit("rfsound runs on Linux only for now")
+    raise SystemExit("rfsound runs on Linux and Windows")

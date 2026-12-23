@@ -68,6 +68,13 @@ def usb_adapters(root="/sys/class/net"):
 
 def find_usb():
     """(radio ip, our ip) of the first radio on USB that has given us an address, or None"""
+    if sys.platform == "win32":
+        from . import windows
+        for guid, host in windows.adapters():
+            radio = radio_from_host(host)
+            if radio and windows.pnp_id(guid).upper().startswith("USB\\VID_%s&PID_%s" % tuple(x.upper() for x in USB_ID)):
+                return radio, host
+        return None
     if not sys.platform.startswith("linux"):
         return None
     for name in usb_adapters():

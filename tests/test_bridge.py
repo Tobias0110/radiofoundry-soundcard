@@ -1,3 +1,4 @@
+import os
 import shutil
 import socket
 import struct
@@ -18,7 +19,7 @@ def frame(n):
 
 class Rig:
     def __init__(self, tmp_path, **settings):
-        self.cfg = config.load("/dev/null")
+        self.cfg = config.load(os.devnull)
         for k, v in settings.items():
             self.cfg["audio" if k == "tx_gain_db" else "ptt"][k] = str(v)
         self.radio, self.card = FakeRadio(), FakeCard()
@@ -241,3 +242,18 @@ def test_a_muted_radio_is_noticed(make, caplog):
     assert "Mute APRS audio" in caplog.text
     r.radio.send(True, frame(5))
     assert wait(lambda: not r.b.state()["radio_muted"])
+
+
+def test_a_cable_for_both_directions(make):
+    """Received audio comes back as captured audio: it must never be transmitted"""
+    r = make(vox="yes")
+    r.card.shared = True
+    r.card.close()                              # opened again, now as shared
+    assert wait(lambda: not r.b.card_ok) and wait(lambda: r.b.card_ok, 5)
+    r.card.play(*[frame(9000)] * 40)
+    time.sleep(0.4)
+    assert not r.keyed_frames()                 # no VOX
+    r.b.ptt("a", True)
+    r.card.q.queue.clear()
+    assert wait(lambda: len(r.keyed_frames()) > 10)
+    assert sum(any(f[3]) for f in r.keyed_frames()) <= 1        # at most a frame captured during the change
