@@ -7,9 +7,11 @@
 import fcntl
 import logging
 import os
+import re
 import struct
 import subprocess
 import termios
+import threading
 import time
 
 from .usrp import FRAME_BYTES, FRAME_S, RATE, SILENCE
@@ -20,6 +22,7 @@ TX_SINK, RX_SOURCE = "rfsound_tx", "rfsound_rx"        # with the default name
 
 PIPE_MAX = 12 * FRAME_BYTES        # 240 ms: more would only add delay
 IDLE_MAX = 3 * FRAME_BYTES
+WATCH_S = 5
 
 
 class AudioError(Exception):
@@ -41,6 +44,18 @@ def _pactl(*args):
 
 def _env():
     return dict(os.environ, LC_ALL="C")
+
+
+def _streams(text):
+    """[(("pid" or "module", its number), device number)] from pactl list source-outputs or sink-inputs"""
+    out = []
+    for block in re.split(r"\n(?=S\w+ (?:Output|Input) #)", text):
+        device = re.search(r"^\s+(?:Source|Sink): (\d+)", block, re.M)
+        for kind, pattern in (("pid", r'application\.process\.id = "(\d+)"'), ("module", r"^\s+Owner Module: (\d+)")):
+            m = re.search(pattern, block, re.M)
+            if device and m:
+                out.append(((kind, m[1]), device[1]))
+    return out
 
 
 def play(pcm, rate, name=TX_SINK):
@@ -83,6 +98,45 @@ class PulseCard:
             start_new_session=True)
         os.set_blocking(self._play.stdin.fileno(), False)
         self._settle()
+        for _ in range(20):
+            wrong = self._misrouted()
+            if not wrong:
+                threading.Thread(target=self._watch, args=(self._rec,), daemon=True).start()
+                return
+            time.sleep(0.1)
+        raise AudioError("the sound server connected " + wrong)
+
+    def _misrouted(self):
+        """Which of our streams isn't connected to our own devices, None if all are right. While the desktop starts,
+        PipeWire may connect them to the default devices: the radio would transmit the PC's sound"""
+        for kind, streams, wanted in (
+                ("sources", "source-outputs", ((self._rec, self.tx_sink + ".monitor"),
+                                               (self._modules[2], self.feed_sink + ".monitor"))),
+                ("sinks", "sink-inputs", ((self._play, self.feed_sink),))):
+            devices = dict(line.split("\t")[:2] for line in _pactl("list", "short", kind).splitlines())
+            listed = _streams(_pactl("list", streams))
+            for who, device in wanted:
+                key = ("module", who) if isinstance(who, str) else ("pid", str(who.pid))
+                found = [devices.get(d) for k, d in listed if k == key]
+                if found != [device]:
+                    return "%s to %s" % (device, found[0] if found else "nothing")
+        return None
+
+    def _watch(self, rec):
+        """Ends the card, so that it is opened again, when its streams have been moved to other devices"""
+        while rec.poll() is None:
+            wrong = None
+            for pause in (WATCH_S, 0.5):            # twice: a change may be under way
+                time.sleep(pause)
+                try:
+                    wrong = self._misrouted() if rec.poll() is None else None
+                except AudioError:
+                    wrong = None                    # no answer is no proof
+                if not wrong:
+                    break
+            if wrong and rec.poll() is None:
+                log.warning("the sound server moved %s", wrong)
+                rec.terminate()
 
     def _settle(self):
         """PulseAudio's null sink starts with a block of up to 2 s and takes nothing more until that has played: the

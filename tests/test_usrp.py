@@ -94,3 +94,19 @@ def test_two_minutes_without_a_slip():
     for ppm in (-50, 50):
         b = run_with_clock(ppm, 2)
         assert b.slips == 0 and b.underruns == 0
+
+
+def test_a_stream_on_the_wrong_device_is_noticed(monkeypatch):
+    from types import SimpleNamespace
+    from rfsound import audio_pulse
+    out = 'Source Output #7\n\tOwner Module: n/a\n\tSource: %d\n\tProperties:\n\t\tapplication.process.id = "100"\n\n' \
+          "Source Output #8\n\tOwner Module: 33\n\tSource: 2\n\tProperties:\n\t\tmedia.name = \"x\"\n"
+    texts = {("list", "short", "sources"): "1\trfsound_tx.monitor\tx\n2\trfsound_feed.monitor\tx\n3\tspeakers.monitor\tx\n",
+             ("list", "short", "sinks"): "2\trfsound_feed\tx\n",
+             ("list", "sink-inputs"): 'Sink Input #9\n\tOwner Module: 5\n\tSink: 2\n\t\tapplication.process.id = "101"\n'}
+    monkeypatch.setattr(audio_pulse, "_pactl", lambda *a: texts[a])
+    card = audio_pulse.PulseCard()
+    card._rec, card._play, card._modules = SimpleNamespace(pid=100), SimpleNamespace(pid=101), ["31", "32", "33"]
+    for source, wrong in ((1, None), (3, "rfsound_tx.monitor to speakers.monitor"), (4294967295, "rfsound_tx.monitor to None")):
+        texts["list", "source-outputs"] = out % source
+        assert card._misrouted() == wrong

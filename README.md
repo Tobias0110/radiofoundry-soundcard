@@ -113,6 +113,7 @@ If the first `rigctl` line shows your frequency, every program with Hamlib will 
 | `Connection refused`, `IO error` | rfsound isn't running: `systemctl --user start rfsound`. Or another port is set |
 | rfsound says "Another rigctld?" | something else has port 4532: `pkill rigctld`, or set another `rigctl_port` (below) |
 | `rejected` with `T 1` | rfsound has no radio or no sound card yet: `rfsound status` tells which |
+| PTT works, but the radio transmits silence | close your program and start it again: it loses the sound card when rfsound is restarted or updated. On Linux with version 0.1.1 also `systemctl --user restart rfsound` before that |
 | PTT works, but the radio doesn't transmit | the channel is receive-only, or the radio is in hotspot mode |
 
 ### Direwolf on Linux (packet, APRS)

@@ -81,5 +81,20 @@ GDM's login screen has a session of its own, for a system user (`gdm`), and serv
 With 0.1.1 that rfsound took port 4532, so the user's own failed with "Address already in use" and was started again
 every 5 s, until GDM ended its session about 10 s after the login: **seen in the journal** on Ubuntu 24.04, ready after
 16 s. It would also have connected to the radio. `ConditionUser=!@system` in the service keeps it away from all system
-users, root too. Checked with `systemd-analyze condition`, not yet with a restart. The same can still happen when two
+users, root too. Confirmed by a restart: the service is skipped there and the
+user's own starts at once. The same can still happen when two
 people are logged in at once: the first one has the radio.
+
+## Connected to the wrong device
+
+**Seen on 2026-12-24** on Ubuntu 24.04 (WirePlumber 0.4.17) after a login: PTT worked, but nothing of QSSTV's sound was sent.
+`pw-link -l` showed our recorder on the monitor of the PC's *speakers*: the radio would have transmitted the desktop's
+sound. Cause, reproduced in `tests/pipewire.sh`: when a stream appears before the device it asks for is known, the
+session manager connects it to the default device, and WirePlumber 0.4 leaves it there (0.5 corrects it). At login all of
+them start within the same second. Before the change above, the login screen's rfsound had delayed ours by 15 s and hidden this.
+
+- So `open()` reads from `pactl` where our three streams are connected, and fails if one is wrong: the bridge tries again
+  after 3 s. `_watch` looks again every 5 s (55 ms of `pactl`) and ends the card if a stream was moved.
+- `node.dont-reconnect` isn't the answer: it helps with 0.4, but with 0.5.8 the stream was connected to *both* devices.
+- **When rfsound restarts, open programs lose the card**: the session manager gives them the PC's speakers and microphone,
+  and 0.4 doesn't bring them back. They must be restarted.

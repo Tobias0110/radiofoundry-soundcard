@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `python3 -m pytest` | no | nothing (rigctl for one test) | 12 s |
 | `python3 tests/e2e_direwolf.py` | no | a sound server, Direwolf. Stop rfsound first: the device names are fixed | 30 s |
+| `tests/pipewire.sh` | no | docker | 1 min |
 | `python tests/e2e_windows.py <direwolf folder> [vox]` | no | Windows, VB-CABLE, the official Direwolf. CI runs both at each push | 35 s |
 | `tests/containers.sh` | no | docker | 2 min |
 | `python3 tests/two_radios.py A.conf B.conf packets singles connect clock` | **yes** | two radios that hear each other, two rfsound, Direwolf | 5 min |
@@ -17,6 +18,7 @@ What needs no radio runs on virtual systems, so that nothing is installed on the
 |---|---|---|---|
 | Desktop with PipeWire | `python3 tests/e2e_direwolf.py` | PipeWire's PulseAudio server | PulseAudio itself |
 | Clean Debian 12, 13, Ubuntu 22.04, 24.04 | `tests/containers.sh`: docker, all at once | installing and removing the .deb, its dependencies, **PulseAudio**, old Python and Direwolf versions | the user service, a desktop: by hand, below |
+| Clean Debian 12, 13, Ubuntu 24.04 | `tests/pipewire.sh`: docker, all at once | **PipeWire's session manager**: our streams on the right devices, also when the device comes late | other programs |
 | Windows | GitHub's `windows-latest` virtual machine, at each push: `.github/workflows/ci.yml` | Windows' sound with the real VB-CABLE, the official Direwolf, building, installing, running and removing the setup | a real radio, two cables, restarts: by hand with [windows-test.md](windows-test.md) |
 | QSSTV | `tests/qsstv/run.sh`: docker, a virtual screen, clicks with xdotool | a program with a window; the desktop and the owner's settings stay out of it | |
 
