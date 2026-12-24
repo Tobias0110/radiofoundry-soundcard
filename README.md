@@ -246,7 +246,7 @@ run `rfsound -c FILE run` for the second one. Its devices are called RadioFoundr
   mode.
 - On some radios the received level follows the volume knob.
 - **Clicks in the first 1.8 seconds of each transmission**: a bug in the radio's firmware, on all three radios we
-measured. Single packets need a longer lead-in ([above](#direwolf-packet-aprs)), and an SSTV picture can show a mark in
+measured. Single packets need a longer lead-in ([above](#direwolf-on-linux-packet-aprs)), and an SSTV picture can show a mark in
 its first lines.
 - A computer at full load can put short breaks into the sound: don't compile or render while you send a picture.
 - One program at a time can use the radio's audio: stop AllStarLink or DVSwitch on the same radio first.
