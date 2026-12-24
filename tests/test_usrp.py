@@ -1,5 +1,7 @@
 import struct
 
+import pytest
+
 from rfsound import usrp
 from rfsound.usrp import FRAME_BYTES, SILENCE, RxBuffer
 
@@ -97,6 +99,7 @@ def test_two_minutes_without_a_slip():
 
 
 def test_a_stream_on_the_wrong_device_is_noticed(monkeypatch):
+    pytest.importorskip("fcntl")                # the sound card for Linux
     from types import SimpleNamespace
     from rfsound import audio_pulse
     out = 'Source Output #7\n\tOwner Module: n/a\n\tSource: %d\n\tProperties:\n\t\tapplication.process.id = "100"\n\n' \
