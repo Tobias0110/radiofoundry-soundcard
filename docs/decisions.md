@@ -37,7 +37,7 @@ Done: Windows 10 with an MD-9600 and two cables ([windows.md](windows.md)). Wind
 
 Could be improved: a higher priority for rfsound on a busy computer ([audio.md](audio.md#a-busy-computer)).
 
-Not checked: the user service after installing the package; the transmit level of other radios and boards.
+Not checked: the transmit level of other radios and boards.
 Could be reported to RadioFoundry (we haven't): **the clicks at the start of a USRP transmission**
 ([radio.md](radio.md#clicks-at-the-start-of-a-transmission)), the frame loss on three more radios (#2117), `/status` and
 rigctld on P25 channels, the MD-9600 V4A/V5 and DM-1701 levels, *Mute APRS audio* silencing USRP.

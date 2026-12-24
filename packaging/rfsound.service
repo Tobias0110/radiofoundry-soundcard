@@ -2,7 +2,8 @@
 Description=RadioFoundry radio as a sound card
 Documentation=file:///usr/share/doc/radiofoundry-soundcard/README.md
 After=pipewire-pulse.service pulseaudio.service
-ConditionUser=!root
+# Not for root, and not on the login screen: that has a session of its own and would hold the Hamlib port
+ConditionUser=!@system
 
 [Service]
 ExecStart=/usr/bin/rfsound run

@@ -23,8 +23,8 @@ cd ~/Downloads                      # the folder with the .deb file
 sudo apt install ./radiofoundry-soundcard_0.1.1_all.deb
 ```
 
-It starts with your desktop session. On the radio choose **Tools > USB network** ("Switch USB to network") and an **FM
-channel**. Then check:
+It starts by itself, now and at every login; after a restart version 0.1.1 may need 15 seconds. The radio can be connected
+before or later. On it choose **Tools > USB network** ("Switch USB to network") and an **FM channel**. Then check:
 
 ```sh
 rfsound status
@@ -34,40 +34,50 @@ Without a desktop session (a Raspberry Pi in the attic): `sudo loginctl enable-l
 
 ### Windows 10 and 11
 
-1. Install [VB-CABLE](https://vb-audio.com/Cable/), a virtual audio cable (donationware by VB-Audio), and restart.
+To receive **and** transmit you need two virtual audio cables, one for each direction. Both are donationware by VB-Audio.
+
+1. Install **VB-CABLE** and **HiFi-CABLE** from <https://vb-audio.com/Cable/>, and restart.
 2. In Windows' sound settings choose your **speakers** as the default output again. Otherwise every system sound goes to
    the radio.
-3. Run `radiofoundry-soundcard_0.1.1_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
-Windows.
-4. On the radio choose **Tools > USB network** and an FM channel. Start menu > RadioFoundry sound card > **Status**
-names the two devices for your program.
-
-If the sound card stays "not available", allow desktop apps to use the microphone in Windows' privacy settings.
-
-Step by step, with what to check: [docs/windows-test.md](docs/windows-test.md).
-
-**Direwolf on Windows** has no Hamlib. It receives as it is; to transmit it needs VOX and a second cable:
-
-1. Install [HiFi-CABLE](https://vb-audio.com/Cable/) too, and restart.
-2. **Set HiFi-CABLE to 48000 Hz, at both ends.** In our test one end was at 44100 Hz after installing: the received
+3. **Set HiFi-CABLE to 48000 Hz, at both ends.** In our test one end was at 44100 Hz after installing: the received
    sound was full of clicks, and nothing was decoded. 44100 Hz at both ends clicks too.
    - Press Windows+R, type `mmsys.cpl`, Enter.
    - **Playback** tab: double-click *Hi-Fi Cable Input*, **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
    - **Recording** tab: the same with *Hi-Fi Cable Output*.
-   - **Status** in the Start menu shows a warning as long as one end is wrong.
-3. Set `vox = yes` in the settings file: Start menu > RadioFoundry sound card > **Settings** opens it in Notepad.
-   Remove the `#` before `vox`, save, then Stop and Start.
-4. In Direwolf's file use `ADEVICE "Hi-Fi Cable Output" "CABLE Input"`, without a `PTT` line.
+4. Run `radiofoundry-soundcard_0.1.1_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
+   Windows.
+5. On the radio choose **Tools > USB network** and an FM channel.
+6. Start menu > RadioFoundry sound card > **Status** should say:
+
+   ```
+   Sound card  ready
+   Your program plays to     CABLE Input (VB-Audio Virtual C
+   Your program records from Hi-Fi Cable Output (VB-Audio Hi
+   ```
+
+   It also shows a warning as long as one end of HiFi-CABLE has the wrong rate.
+
+If the sound card stays "not available", allow desktop apps to use the microphone in Windows' privacy settings.
+
+Then set up your program: [Direwolf on Windows](#direwolf-on-windows). Step by step, with what to check:
+[docs/windows-test.md](docs/windows-test.md).
+
+**With VB-CABLE alone** you can receive, and transmit with programs that switch the radio by Hamlib. Direwolf for Windows
+can't do that. The input is then *CABLE Output* instead of *Hi-Fi Cable Output*.
 
 ## Set up your program
 
 Every program needs three settings: where to play, where to record, and how to switch the radio to transmit (PTT).
 
-| Setting | Linux | Windows |
+| Setting in your program | Linux | Windows, with both cables |
 |---|---|---|
-| Sound output (to the radio) | **RadioFoundry TX**, or the ALSA device `radiofoundry` | the first device that Status names, usually "CABLE Input" |
-| Sound input (from the radio) | **RadioFoundry RX**, or the ALSA device `radiofoundry` | the second one, usually "CABLE Output" |
-| PTT / rig / CAT | **Hamlib NET rigctl** (model 2), address **`127.0.0.1:4532`** | the same |
+| Sound output (transmit) | **RadioFoundry TX**, or the ALSA device `radiofoundry` | **CABLE Input** (VB-CABLE) |
+| Sound input (receive) | **RadioFoundry RX**, or the ALSA device `radiofoundry` | **Hi-Fi Cable Output** (HiFi-CABLE) |
+| PTT / rig / CAT | **Hamlib NET rigctl** (model 2), address **`127.0.0.1:4532`** | the same; for Direwolf none, it uses [VOX](#direwolf-on-windows) |
+
+On Windows the names look the wrong way round: you play *into* a cable's Input, and record what comes *out* of its
+Output. *CABLE Output* and *Hi-Fi Cable Input* are the ends that rfsound uses itself: don't choose them. If your devices
+have other names, `rfsound status` (Status in the Start menu) shows the right two.
 
 ### What is Hamlib NET rigctl, and what do I install?
 
@@ -105,7 +115,7 @@ If the first `rigctl` line shows your frequency, every program with Hamlib will 
 | `rejected` with `T 1` | rfsound has no radio or no sound card yet: `rfsound status` tells which |
 | PTT works, but the radio doesn't transmit | the channel is receive-only, or the radio is in hotspot mode |
 
-### Direwolf (packet, APRS)
+### Direwolf on Linux (packet, APRS)
 
 ```sh
 sudo apt install direwolf
@@ -145,7 +155,31 @@ another program sends something through it, or when you add a beacon (`PBEACON`)
 On the radio set the **squelch to 0** for packet: otherwise it opens too late and cuts packets. On the APRS frequency
 also turn off **APRS > Mute APRS audio**, or the radio sends silence.
 
-### QSSTV (pictures)
+### Direwolf on Windows
+
+Direwolf for Windows has no Hamlib, so it switches the radio by sound (VOX). This needs both cables.
+
+1. Start menu > RadioFoundry sound card > **Settings** opens the settings in Notepad. Remove the `#` before `vox` and
+   write `vox = yes`. Save, then **Stop** and **Start** in the Start menu. Status now shows "and VOX".
+2. Download `direwolf-1.8.1-..._x86_64.zip` from <https://github.com/wb2osz/direwolf/releases> and unpack it. In its
+   folder write a text file `rf.conf`, with your own callsign:
+
+   ```
+   ADEVICE "Hi-Fi Cable Output" "CABLE Input"
+   ARATE 48000
+   CHANNEL 0
+   MYCALL N0CALL
+   MODEM 1200
+   TXDELAY 180
+   ```
+
+   In `ADEVICE` the first name is for receiving, the second for transmitting. There is no `PTT` line.
+3. Open a command prompt in that folder and start `direwolf -c rf.conf` (in PowerShell `.\direwolf -c rf.conf`).
+
+What is said above about `TXDELAY`, `FIX_BITS`, the squelch and *Mute APRS audio* is true here too. With VOX, **every sound
+played to CABLE Input is transmitted**, so it must never be Windows' default output.
+
+### QSSTV on Linux (pictures)
 
 ```sh
 sudo apt install qsstv
@@ -179,7 +213,7 @@ tried these, so their labels may differ:
   None, split None; press Test CAT. Audio: the two RadioFoundry devices.
 
 **Without Hamlib (VOX)**: a program that can't use Hamlib can transmit by sound alone: set `vox = yes` (below). Every
-sound played to RadioFoundry TX is then transmitted, so never make it the default output.
+sound played to RadioFoundry TX (Windows: CABLE Input) is then transmitted, so never make it the default output.
 
 ### Settings of rfsound
 
@@ -248,6 +282,11 @@ the MD-9600 came through the RT3S into QSSTV complete, with a speck in one line.
 
 **Safety**: with rfsound killed while transmitting, the MD-9600 stopped within 0.8 s.
 
+### The Linux package on a desktop PC
+
+Version 0.1.1 on Ubuntu 24.04 (PipeWire), with an MD-9600: after a restart it starts by itself, also without the radio, and
+finds the radio when it is connected later.
+
 ### On Windows with a real radio
 
 Windows 10 (22H2), an MD-9600 and Direwolf 1.8.1, tried by hand:
@@ -269,8 +308,7 @@ Windows 10 (22H2), an MD-9600 and Direwolf 1.8.1, tried by hand:
 
 ### Not tested yet
 
-- Windows 11 with a real radio; radios other than the MD-9600 on Windows; QSSTV and Hamlib PTT on Windows with a real radio
-- the automatic start at login after installing the Linux package
+- Windows 11 with a real radio; radios other than the MD-9600 on Windows; SSTV and Hamlib PTT on Windows with a real radio
 - RadioFoundry radios other than these three; fldigi, WSJT-X, JS8Call
 
 How it was measured, and all results: [docs/testing.md](docs/testing.md). The tests are in [tests](tests/), so you can

@@ -74,3 +74,12 @@ radio's clock differs.
   **Measured** in the end-to-end test: 135 to 175 ms of silence are left after the last sound.
 - VOX is off by default: every desktop sound played to the card would go on the air.
 - `rfsound_tx` must never be the default output.
+
+## The login screen
+
+GDM's login screen has a session of its own, for a system user (`gdm`), and services enabled for all users start there too.
+With 0.1.1 that rfsound took port 4532, so the user's own failed with "Address already in use" and was started again
+every 5 s, until GDM ended its session about 10 s after the login: **seen in the journal** on Ubuntu 24.04, ready after
+16 s. It would also have connected to the radio. `ConditionUser=!@system` in the service keeps it away from all system
+users, root too. Checked with `systemd-analyze condition`, not yet with a restart. The same can still happen when two
+people are logged in at once: the first one has the radio.
