@@ -20,10 +20,10 @@ Download the file for your system from the
 
 ```sh
 cd ~/Downloads                      # the folder with the .deb file
-sudo apt install ./radiofoundry-soundcard_0.1.1_all.deb
+sudo apt install ./radiofoundry-soundcard_0.1.2_all.deb
 ```
 
-It starts by itself, now and at every login; after a restart version 0.1.1 may need 15 seconds. The radio can be connected
+It starts by itself, now and at every login. The radio can be connected
 before or later. On it choose **Tools > USB network** ("Switch USB to network") and an **FM channel**. Then check:
 
 ```sh
@@ -44,7 +44,7 @@ To receive **and** transmit you need two virtual audio cables, one for each dire
    - Press Windows+R, type `mmsys.cpl`, Enter.
    - **Playback** tab: double-click *Hi-Fi Cable Input*, **Advanced > Default Format > 24 bit, 48000 Hz**, OK.
    - **Recording** tab: the same with *Hi-Fi Cable Output*.
-4. Run `radiofoundry-soundcard_0.1.1_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
+4. Run `radiofoundry-soundcard_0.1.2_setup.exe`. It isn't signed: "More info", then "Run anyway". It starts with
    Windows.
 5. On the radio choose **Tools > USB network** and an FM channel.
 6. Start menu > RadioFoundry sound card > **Status** should say:
@@ -113,7 +113,7 @@ If the first `rigctl` line shows your frequency, every program with Hamlib will 
 | `Connection refused`, `IO error` | rfsound isn't running: `systemctl --user start rfsound`. Or another port is set |
 | rfsound says "Another rigctld?" | something else has port 4532: `pkill rigctld`, or set another `rigctl_port` (below) |
 | `rejected` with `T 1` | rfsound has no radio or no sound card yet: `rfsound status` tells which |
-| PTT works, but the radio transmits silence | close your program and start it again: it loses the sound card when rfsound is restarted or updated. On Linux with version 0.1.1 also `systemctl --user restart rfsound` before that |
+| PTT works, but the radio transmits silence | close your program and start it again: it loses the sound card when rfsound is restarted or updated. With version 0.1.1 or older on Linux: update |
 | PTT works, but the radio doesn't transmit | the channel is receive-only, or the radio is in hotspot mode |
 
 ### Direwolf on Linux (packet, APRS)
@@ -285,7 +285,7 @@ the MD-9600 came through the RT3S into QSSTV complete, with a speck in one line.
 
 ### The Linux package on a desktop PC
 
-Version 0.1.1 on Ubuntu 24.04 (PipeWire), with an MD-9600: after a restart it starts by itself, also without the radio, and
+Version 0.1.2 on Ubuntu 24.04 (PipeWire), with an MD-9600: after a restart it starts by itself, also without the radio, and
 finds the radio when it is connected later.
 
 ### On Windows with a real radio

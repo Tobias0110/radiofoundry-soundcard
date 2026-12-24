@@ -95,6 +95,9 @@ them start within the same second. Before the change above, the login screen's r
 
 - So `open()` reads from `pactl` where our three streams are connected, and fails if one is wrong: the bridge tries again
   after 3 s. `_watch` looks again every 5 s (55 ms of `pactl`) and ends the card if a stream was moved.
+- **Seen working** at the next login on the same PC: the card was right when it opened, the session manager moved the
+  recorder to the speakers afterwards, `_watch` found it 5.5 s after "ready", and 1.6 s later the card was right again. So
+  the check in `open()` alone isn't enough.
 - `node.dont-reconnect` isn't the answer: it helps with 0.4, but with 0.5.8 the stream was connected to *both* devices.
 - **When rfsound restarts, open programs lose the card**: the session manager gives them the PC's speakers and microphone,
   and 0.4 doesn't bring them back. They must be restarted.

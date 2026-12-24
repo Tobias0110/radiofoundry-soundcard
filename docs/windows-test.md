@@ -29,7 +29,7 @@ VB-CABLE and receives through HiFi-CABLE.
 
 ## 2. Install rfsound
 
-1. Run `radiofoundry-soundcard_0.1.1_setup.exe` from the
+1. Run `radiofoundry-soundcard_0.1.2_setup.exe` from the
    [latest release](https://github.com/Tobias0110/radiofoundry-soundcard/releases/latest).
 2. Windows warns because the file isn't signed: **More info**, **Run anyway**.
 3. Leave "Start now" on.
