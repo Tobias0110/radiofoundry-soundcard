@@ -26,16 +26,32 @@ def recorder(card):
     return [numbers.get(d) for k, d in streams if k == ("pid", str(card._rec.pid))]
 
 
+def links():
+    """The same from PipeWire's own links, not from pactl, on which rfsound relies"""
+    out, ours = set(), False
+    for line in subprocess.run(["pw-link", "-l"], capture_output=True, text=True).stdout.splitlines():
+        if not line.startswith(" "):
+            ours = line.startswith("rfsound:input")
+        elif ours and "|<-" in line:
+            out.add(line.split("|<-")[1].strip().split(":")[0] + ".monitor")
+    return sorted(out)
+
+
 OURS = ["rfsound_tx.monitor"]
 card = audio_pulse.PulseCard()
 card.open()
-check("connected to our own device", recorder(card) == OURS, recorder(card))
+check("connected to our own device", recorder(card) == links() == OURS, links())
 time.sleep(4)
 check("and stays open", card.alive())
 
 number = [b.split("\n")[0] for b in pactl("list", "source-outputs").split("Source Output #")
           if 'process.id = "%d"' % card._rec.pid in b][0]
-pactl("move-source-output", number, "desktop.monitor")
+for tries in range(1, 9):                       # on a busy PC the session manager ignores a move now and then
+    pactl("move-source-output", number, "desktop.monitor")
+    time.sleep(0.3)
+    if links() != OURS or not card.alive():
+        break
+    print("       move %d had no effect; pactl says %s, the links %s" % (tries, recorder(card), links()))
 time.sleep(4)
 check("moved to the desktop's sound: the card ends", not card.alive())
 card.close()

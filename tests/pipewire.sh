@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 if [ "$1" = --inside ]; then
 	export DEBIAN_FRONTEND=noninteractive
 	(apt-get update -qq; apt-get install -y -qq --no-install-recommends pipewire pipewire-pulse wireplumber \
-		pulseaudio-utils python3 dbus) >/dev/null 2>&1
+		pipewire-bin pulseaudio-utils python3 dbus) >/dev/null 2>&1
 	# Debian 12's session manager ends without a login service, because of its bluetooth part
 	if [ -d /usr/share/wireplumber/bluetooth.lua.d ]; then
 		rm -f /usr/share/wireplumber/bluetooth.lua.d/*
